@@ -553,7 +553,7 @@ async function route() {
       if (h.startsWith("lib-r-")) return await viewLibRecipe(h.slice(6));
       if (h === "mas") return await viewMas();
       if (h === "tablon") return await viewTablonCoach();
-      if (h === "opiniones") return await viewOpiniones();
+      if (h === "opiniones") { location.hash = "c"; return; }
       if (h === "cobros") return await viewCobros();
       return await viewInicio();
     }
@@ -782,7 +782,9 @@ async function viewTablon() {
   const cnt = reactCount(ps.length ? await q(sb.rpc("reacciones_posts", { p_ids: ps.map(p => p.id) })).catch(() => []) : []);
   const M = {}; mine.forEach(r => (M[r.post_id] = M[r.post_id] || new Set()).add(r.emoji));
   const R = new Set(rs.map(r => r.post_id)); const orden = [...ps.filter(p => p.fijado), ...ps.filter(p => !p.fijado)];
+  const opc = await opHoy().catch(() => "");
   shell("Comunidad", `<p class="small muted" style="margin:0">Píldoras, recursos y avisos de Adrián para todo el equipo. Las reacciones son anónimas: solo se ve cuántas hay.</p>
+  ${opc}
   ${orden.length ? orden.map(p => postCard(p, { nuevo: !R.has(p.id), foot: `<footer class="pf2">${reactBar(p.id, cnt[p.id], M[p.id])}</footer>` })).join("") : `<div class="card empty">Aún no hay publicaciones. Cuando Adrián comparta algo aparecerá aquí.</div>`}`, { back: "hoy", noTabs: true });
   const nuevos = ps.filter(p => !R.has(p.id)).map(p => ({ post_id: p.id, client_id: S.me.cid }));
   if (nuevos.length) { try { await q(sb.from("post_reads").upsert(nuevos, { onConflict: "post_id,client_id", ignoreDuplicates: true })); } catch { } }
@@ -816,7 +818,7 @@ async function viewTablonCoach() {
     return postCard(p, { fecha: prx ? "Programado · " + new Date(p.publicar_en).toLocaleString("es-ES", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : relTime(p.publicar_en) + (p.publicado ? "" : " · oculto"),
       right: `<details class="more"><summary class="btn ghost sm" aria-label="Opciones">•••</summary><div class="menu"><button data-act="post-edit" data-id="${esc(p.id)}">Editar</button><button data-act="post-pin" data-id="${esc(p.id)}">${p.fijado ? "Quitar de fijados" : "Fijar arriba"}</button><button data-act="post-hide" data-id="${esc(p.id)}">${p.publicado ? "Ocultar" : "Volver a mostrar"}</button><button data-act="post-del" data-id="${esc(p.id)}" style="color:var(--bad)">Borrar</button></div></details>`,
       foot: `<footer class="pf2 muted tiny"><span>${p.para && p.para.length ? "Para " + esc(p.para.map(clientName).join(", ")) : "Para todos"}</span><span class="grow"></span>${prx ? "" : `${reactBar(p.id, s.cnt, new Set(), false, s.names)}<span title="Clientes que lo han visto">👁 ${s.vistos}/${s.total}</span>`}</footer>` }); };
-  shell("Comunidad", `<div class="pghead"><h1 class="ptitle">Comunidad <span class="cnt">${pub.length}</span></h1><span class="row" style="gap:8px"><button class="btn" data-act="go" data-h="opiniones">💬 Opiniones</button><button class="btn pri" data-act="post-new">+ Publicar</button></span></div>
+  shell("Comunidad", `<div class="pghead"><h1 class="ptitle">Comunidad <span class="cnt">${pub.length}</span></h1><span class="row" style="gap:8px"><button class="btn pri" data-act="post-new">+ Publicar</button></span></div>
   <p class="small muted" style="margin:-6px 0 4px">Tu tablón para todos los clientes: píldoras educativas, enlaces, mensajes motivadores y avisos. Les aparece en «Hoy» con aviso de novedad.</p>
   <div class="tbgrid"><div class="tbcol">${orden.length ? orden.map(card).join("") : `<div class="card empty">Todavía no has publicado nada. Empieza con una píldora educativa o un mensaje para el equipo.</div>`}</div>
   <aside class="tbcol">${prog.length ? `<h2 class="tbh2">${ICON.cal}Programados <span class="cnt">${prog.length}</span></h2>${prog.sort((a, b) => a.publicar_en.localeCompare(b.publicar_en)).map(card).join("")}` : `<div class="card"><h2 class="hh">${ICON.cal}Programados</h2><p class="small muted" style="margin:0">Puedes dejar publicaciones programadas para que salgan en la fecha y hora que elijas.</p></div>`}</aside></div>`, { crumb: [[null, "Comunidad"]] });
@@ -863,86 +865,89 @@ const OP_BANCO = [
   { id: "palabra", tipo: "palabra", p: "Resume este mes en una palabra o un emoji" },
   { id: "nps", tipo: "nps", p: "Del 0 al 10, ¿cuánto me recomendarías a un amigo?" },
   { id: "mejorar", tipo: "texto", p: "¿Qué mejorarías? Sé sincero, me ayuda mucho", priv: true }];
+// (las preguntas del cierre de bloque se crean en la base de datos: función crear_cierre)
 const OP_ROT = [["antes", "logro", "palabra", "nps", "mejorar"], ["momento", "amigo", "palabra", "nps", "mejorar"], ["sorpresa", "puedes", "palabra", "nps", "mejorar"], ["valoras", "dia", "palabra", "nps", "mejorar"]];
 const OP_PERM = { nombre: "Sí, con mi nombre", anonimo: "Sí, pero sin mi nombre", no: "No, solo para Adrián" };
 const opQ = id => OP_BANCO.find(b => b.id === id);
 const opMeses = c => { if (!c || !c.created_at) return ""; const m = Math.max(1, Math.round(daysBetween(iso(new Date(c.created_at)), today()) / 30.4)); return `cliente desde hace ${m} ${m === 1 ? "mes" : "meses"}`; };
 const opAutor = (r, c) => { const desde = opMeses(c); if (r.permiso === "nombre" && c) return (c.nombre || "").split(" ")[0] + (desde ? ", " + desde : ""); return desde ? cap(desde) : "Cliente"; };
-const opTextos = (e, r) => (e.preguntas || []).filter(p => p.tipo !== "nps" && !(opQ(p.id) || {}).priv && String((r.respuestas || {})[p.id] || "").trim()).map(p => ({ p: p.p, v: String(r.respuestas[p.id]).trim(), tipo: p.tipo }));
+const opPriv = p => !!(p.priv || (opQ(p.id) || {}).priv);
+const opTextos = (e, r) => (e.preguntas || []).filter(p => (p.tipo === "texto" || p.tipo === "palabra") && !opPriv(p) && String((r.respuestas || {})[p.id] || "").trim()).map(p => ({ p: p.p, v: String(r.respuestas[p.id]).trim(), tipo: p.tipo }));
 const opNps = (e, r) => { const p = (e.preguntas || []).find(x => x.tipo === "nps"); const v = p ? (r.respuestas || {})[p.id] : null; return v === "" || v == null ? null : +v; };
 const opAbierta = e => !e.cerrada && e.abre <= new Date().toISOString() && (!e.cierra || e.cierra > new Date().toISOString());
 
 // ---- Cliente: tarjeta en «Hoy» y hoja para responder
 async function opHoy() {
-  const [es, rs] = await Promise.all([q(sb.from("encuestas").select("id,titulo,cierra").order("abre", { ascending: false }).limit(3)), q(sb.from("encuesta_respuestas").select("encuesta_id"))]);
+  const [es, rs] = await Promise.all([q(sb.from("encuestas").select("id,titulo,cierra,tipo").order("abre", { ascending: false }).limit(3)), q(sb.from("encuesta_respuestas").select("encuesta_id"))]);
   const ya = new Set(rs.map(r => r.encuesta_id)); const e = es.find(x => !ya.has(x.id)); if (!e) return "";
-  return `<button class="card opcard" data-act="op-open" data-id="${esc(e.id)}"><span class="opic" aria-hidden="true">💬</span><span class="grow"><b>¿Me ayudas 1 minuto?</b><br><span class="small">Cuéntame qué tal te va. Son solo unas preguntas y me ayudan muchísimo.</span>${e.cierra ? `<br><span class="tiny muted">Hasta el ${esc(fdate(e.cierra.slice(0, 10), { weekday: "long", day: "numeric" }))}</span>` : ""}</span><span class="chev">›</span></button>`;
+  const cie = e.tipo === "cierre";
+  return `<button class="card opcard" data-act="op-open" data-id="${esc(e.id)}"><span class="opic" aria-hidden="true">${cie ? "🎯" : "💬"}</span><span class="grow"><b>${cie ? "Cerramos tu bloque" : "¿Me ayudas 1 minuto?"}</b><br><span class="small">${cie ? "Cuéntame qué buscas ahora con el entrenamiento y qué tal te ha ido. Con eso te preparo el siguiente bloque a tu medida." : "Cuéntame qué tal te va. Son solo unas preguntas y me ayudan muchísimo."}</span>${e.cierra ? `<br><span class="tiny muted">Hasta el ${esc(fdate(e.cierra.slice(0, 10), { weekday: "long", day: "numeric" }))}</span>` : ""}</span><span class="chev">›</span></button>`;
 }
 async function openOpinion(id) {
   const e = (await q(sb.from("encuestas").select("*").eq("id", id).limit(1)))[0]; if (!e) { toast("Esta opinión ya está cerrada"); route(); return; }
-  const campo = (p, i) => { const n = "op_" + i;
+  const cie = e.tipo === "cierre";
+  const leg = p => `${p.importante ? `<span class="opbadge">Muy importante</span>` : ""}${esc(p.p)}`;
+  const ayu = p => p.ayuda ? `<p class="tiny muted opay">${esc(p.ayuda)}</p>` : "";
+  const campo = (p, i) => { const n = "op_" + i; const imp = p.importante ? " opimp" : "";
     if (p.tipo === "nps") return `<fieldset class="opf"><legend>${esc(p.p)}</legend><div class="opnps" role="radiogroup">${Array.from({ length: 11 }, (_, k) => `<label><input type="radio" name="${n}" value="${k}"><span>${k}</span></label>`).join("")}</div><div class="opnl tiny muted"><span>Nada</span><span>Muchísimo</span></div></fieldset>`;
+    if (p.tipo === "escala5") return `<fieldset class="opf"><legend>${esc(p.p)}</legend><div class="opnps op5" role="radiogroup">${[1, 2, 3, 4, 5].map(k => `<label><input type="radio" name="${n}" value="${k}"><span>${k}</span></label>`).join("")}</div><div class="opnl tiny muted"><span>${esc(p.min || "Muy mal")}</span><span>${esc(p.max || "Genial")}</span></div></fieldset>`;
+    if (p.tipo === "multi") return `<fieldset class="opf${imp}"><legend>${leg(p)}</legend>${ayu(p)}<div class="opchips">${(p.opciones || []).map(o => `<label class="opchip"><input type="checkbox" name="${n}" value="${esc(o)}" data-multi="${esc(p.id)}"><span>${esc(o)}</span></label>`).join("")}${p.otros ? `<label class="opchip"><input type="checkbox" name="${n}" value="__otros" data-multi="${esc(p.id)}"><span>Otros</span></label>` : ""}</div>${p.otros ? `<input name="${n}_otros" class="opotros" maxlength="200" placeholder="Cuéntame cuáles" hidden>` : ""}</fieldset>`;
+    if (p.tipo === "uno") return `<fieldset class="opf${imp}" data-uno="${esc(p.de || "")}" data-n="${n}"><legend>${leg(p)}</legend>${ayu(p)}<div class="opperm opuno"><p class="tiny muted" style="margin:0">Marca primero tus objetivos de arriba.</p></div></fieldset>`;
     if (p.tipo === "palabra") return `<div class="f opf"><label for="${n}">${esc(p.p)}</label><input id="${n}" name="${n}" maxlength="40" autocomplete="off" placeholder="Por ejemplo: constancia 💪"></div>`;
-    return `<div class="f opf"><label for="${n}">${esc(p.p)}</label><textarea id="${n}" name="${n}" maxlength="1200" rows="3" placeholder="Escríbelo como se lo contarías a un amigo"></textarea></div>`; };
-  sheet(`<h2>${esc(e.titulo || "Tu opinión")}</h2><p class="small muted" style="margin:-4px 0 0">Un minuto y me ayudas un montón a seguir mejorando. Responde lo que quieras, nada es obligatorio salvo la última.</p>
+    return `<div class="f opf${imp}"><label for="${n}">${leg(p)}</label>${ayu(p)}<textarea id="${n}" name="${n}" maxlength="1500" rows="${p.importante ? 5 : 3}" placeholder="${esc(p.ph || "Escríbelo como se lo contarías a un amigo")}"></textarea></div>`; };
+  sheet(`<h2>${esc(e.titulo || "Tu opinión")}</h2><p class="small muted" style="margin:-4px 0 0">${cie ? "Con esto preparo tu siguiente bloque. Las marcadas como muy importantes y la última son obligatorias. El resto, responde lo que quieras." : "Un minuto y me ayudas un montón a seguir mejorando. Responde lo que quieras, nada es obligatorio salvo la última."}</p>
   <form id="f-op" data-id="${esc(e.id)}" style="display:flex;flex-direction:column;gap:14px">${(e.preguntas || []).map(campo).join("")}
   <fieldset class="opf"><legend>¿Puedo compartir tu opinión en mi Instagram?</legend><div class="opperm">${Object.entries(OP_PERM).map(([k, l]) => `<label><input type="radio" name="permiso" value="${k}" required><span>${l}</span></label>`).join("")}</div></fieldset>
   <button class="btn pri block">Enviar</button><button type="button" class="btn ghost block" data-act="close">Ahora no</button></form>`);
+  S.opE = e;
+}
+// «¿Cuál es el más importante?» se rellena con los objetivos que ha marcado
+function opSync(f) {
+  const e = S.opE; if (!f || !e) return;
+  (e.preguntas || []).forEach((p, i) => { if (p.tipo !== "multi") return; const ot = f.elements["op_" + i + "_otros"];
+    if (ot) { ot.hidden = !f.querySelector(`input[name="op_${i}"][value="__otros"]:checked`); }
+    f.querySelectorAll(`[data-uno="${p.id}"]`).forEach(fs => { const box = fs.querySelector(".opuno"); const n = fs.dataset.n; const prev = (f.querySelector(`input[name="${n}"]:checked`) || {}).value;
+      const vals = [...f.querySelectorAll(`input[name="op_${i}"]:checked`)].map(x => x.value === "__otros" ? (ot && ot.value.trim() ? ot.value.trim() : "Otros") : x.value);
+      box.innerHTML = vals.length ? vals.map(v => `<label><input type="radio" name="${n}" value="${esc(v)}" ${v === prev || vals.length === 1 ? "checked" : ""}><span>${esc(v)}</span></label>`).join("") : `<p class="tiny muted" style="margin:0">Marca primero tus objetivos de arriba.</p>`; }); });
 }
 async function saveOpinion(f) {
   const e = (await q(sb.from("encuestas").select("id,preguntas").eq("id", f.dataset.id).limit(1)))[0]; if (!e) { toast("Esta opinión ya está cerrada"); sheet(""); route(); return; }
-  const resp = {}; (e.preguntas || []).forEach((p, i) => { const el = f.elements["op_" + i]; const v = el ? String(el.value || "").trim() : ""; if (v !== "") resp[p.id] = p.tipo === "nps" ? +v : v; });
+  const resp = {}; let falta = null;
+  (e.preguntas || []).forEach((p, i) => { const nm = "op_" + i; let v;
+    if (p.tipo === "multi") { const ot = f.elements[nm + "_otros"]; v = [...f.querySelectorAll(`input[name="${nm}"]:checked`)].map(x => x.value === "__otros" ? "Otros" + (ot && ot.value.trim() ? ": " + ot.value.trim() : "") : x.value); if (!v.length) v = ""; }
+    else if (p.tipo === "uno" || p.tipo === "nps" || p.tipo === "escala5") { const el = f.querySelector(`input[name="${nm}"]:checked`); v = el ? el.value : ""; if (v !== "" && p.tipo !== "uno") v = +v; }
+    else { const el = f.elements[nm]; v = el ? String(el.value || "").trim() : ""; }
+    if (v !== "") resp[p.id] = v; else if (p.obligatoria && !falta) falta = p; });
+  if (falta) { toast("Te falta: " + falta.p); const el = f.querySelector(`[name^="op_${e.preguntas.indexOf(falta)}"]`); if (el) el.closest(".opf").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   if (!Object.keys(resp).length) { toast("Responde al menos una pregunta"); return; }
   const b = f.querySelector("button.pri"); b.disabled = true;
   try { await q(sb.from("encuesta_respuestas").insert({ encuesta_id: e.id, client_id: S.me.cid, respuestas: resp, permiso: f.permiso.value || "no" })); sheet(""); toast("¡Gracias! Me ayuda muchísimo 🙏"); route(); }
   catch (err) { toast(/duplicate|unique/i.test(String(err && err.message)) ? "Ya me habías respondido. ¡Gracias!" : errMsg(err)); b.disabled = false; if (/duplicate|unique/i.test(String(err && err.message))) { sheet(""); route(); } }
 }
 
-// ---- Entrenador: Comunidad › Opiniones
-async function viewOpiniones() {
-  loading("Opiniones");
-  const [es, rs, cl] = await Promise.all([q(sb.from("encuestas").select("*").order("abre", { ascending: false }).limit(24)), q(sb.from("encuesta_respuestas").select("*").order("created_at", { ascending: false })), loadClients()]);
-  S.op = { es, rs, cl: [...cl, ...(S.coach.arch || [])] }; const act = cl.filter(c => c.estado === "activo" && c.user_id);
-  const cli = id => S.op.cl.find(c => c.id === id);
-  const resp = (e, r) => { const c = cli(r.client_id); const nps = opNps(e, r); const priv = (e.preguntas || []).filter(p => (opQ(p.id) || {}).priv && (r.respuestas || {})[p.id]);
-    return `<article class="opr"><header>${avatar(c ? c.nombre : "?", "sm", r.client_id)}<span class="grow"><b>${esc(c ? c.nombre : "Cliente")}</b><br><span class="tiny muted">${esc(relTime(r.created_at))}${c ? " · " + esc(opMeses(c)) : ""}</span></span>${nps != null ? `<span class="opnv ${nps >= 9 ? "ok" : nps >= 7 ? "warn" : "bad"}">${nps}</span>` : ""}</header>
-    ${opTextos(e, r).map(x => `<div class="opa"><span class="tiny muted">${esc(x.p)}</span><p>${esc(x.v)}</p></div>`).join("")}
-    ${priv.map(p => `<div class="opa priv"><span class="tiny muted">${esc(p.p)} · solo para ti</span><p>${esc(r.respuestas[p.id])}</p></div>`).join("")}
-    <footer><span class="chip ${r.permiso === "no" ? "" : "acc"}">${r.permiso === "nombre" ? "📸 Con su nombre" : r.permiso === "anonimo" ? "📸 Sin su nombre" : "Solo para ti"}</span>${r.publicada ? `<span class="chip ok">Historia creada</span>` : ""}<span class="grow"></span>
-    <button class="btn sm ghost" data-act="op-copy" data-id="${esc(r.id)}">Copiar texto</button>${r.permiso !== "no" && opTextos(e, r).length ? `<button class="btn sm pri" data-act="op-story" data-id="${esc(r.id)}">Crear historia</button>` : ""}</footer></article>`; };
-  const card = e => { const rr = rs.filter(r => r.encuesta_id === e.id); const dest = e.para && e.para.length ? act.filter(c => e.para.includes(c.id)) : act;
-    const nps = rr.map(r => opNps(e, r)).filter(v => v != null); const ab = opAbierta(e);
-    return `<section class="card openc"><div class="ophd"><span class="grow"><h2 style="margin:0">${esc(e.titulo || "Tu opinión")}</h2><span class="tiny muted">${esc(fdate(e.abre.slice(0, 10), { day: "numeric", month: "long" }))} · ${ab ? `abierta${e.cierra ? " hasta el " + esc(fdate(e.cierra.slice(0, 10), { weekday: "short", day: "numeric" })) : ""}` : "cerrada"} · ${e.para && e.para.length ? "para " + esc(e.para.map(clientName).join(", ")) : "para todos"}</span></span>
-      ${ab ? `<button class="btn sm ghost" data-act="op-close" data-id="${esc(e.id)}">Cerrar</button>` : ""}</div>
-      <div class="opst"><span><b>${rr.length}/${dest.length || rr.length}</b><em>respuestas</em></span><span><b>${nps.length ? fmt(avg(nps), 1) : "—"}</b><em>nota media de 10</em></span><span><b>${rr.filter(r => r.permiso !== "no").length}</b><em>publicables 📸</em></span></div>
-      ${rr.length ? rr.map(r => resp(e, r)).join("") : `<p class="small muted" style="margin:0">${ab ? "Aún no ha respondido nadie. Les llega un aviso y una tarjeta en «Hoy»." : "Nadie respondió a esta."}</p>`}</section>`; };
-  shell("Opiniones", `<div class="pghead"><h1 class="ptitle">Opiniones <span class="cnt">${rs.length}</span></h1><button class="btn pri" data-act="op-new">Lanzar opinión</button></div>
-  <p class="small muted" style="margin:-6px 0 4px">Una vez al mes, unas pocas preguntas a tus clientes. No cuenta como tarea ni sale en su calendario. Les aparece en «Hoy» con un aviso, y de las que te dejen compartir puedes sacar una historia para Instagram.</p>
-  ${es.length ? es.map(card).join("") : `<div class="card empty">Todavía no has lanzado ninguna. Pulsa «Lanzar opinión»: las preguntas ya vienen propuestas y van rotando cada mes.</div>`}`, { crumb: [["tablon", "Comunidad"], [null, "Opiniones"]] });
-}
-const opRow = p => `<div class="opq" data-id="${esc(p.id)}" data-tipo="${esc(p.tipo)}"><span class="optag">${p.tipo === "nps" ? "0 a 10" : p.tipo === "palabra" ? "Palabra" : (opQ(p.id) || {}).priv ? "Privada" : "Texto"}</span><textarea name="q_p" rows="3" maxlength="200" aria-label="Pregunta">${esc(p.p)}</textarea><button type="button" class="btn sm ghost" data-act="opq-del" aria-label="Quitar pregunta">✕</button></div>`;
-async function openOpinionForm(rot) {
-  const n = rot != null ? rot : ((S.op && S.op.es) || []).length; S.opRot = n;
-  const cl = (S.coach.list || await loadClients()).filter(c => c.estado === "activo");
-  const mes = new Date().toLocaleDateString("es-ES", { month: "long" });
-  sheet(`<h2>Lanzar opinión</h2><p class="tiny muted" style="margin:-4px 0 0">Preguntas propuestas para este mes (van rotando). Puedes cambiar el texto, quitar o añadir del banco. Al final siempre les pregunto si puedes compartirlo.</p>
-  <form id="f-opl" style="display:flex;flex-direction:column;gap:12px">
-    <div class="f"><label for="opl-t">Título que verán</label><input id="opl-t" name="titulo" maxlength="80" value="${esc("Tu opinión de " + mes)}"></div>
-    <div id="opl-q" class="opqs">${OP_ROT[n % OP_ROT.length].map(id => opRow(opQ(id))).join("")}</div>
-    <div class="row" style="gap:8px"><select aria-label="Añadir pregunta del banco" data-act-change="opq-add" class="grow"><option value="">+ Añadir pregunta del banco</option>${OP_BANCO.map(b => `<option value="${b.id}">${esc(b.p)}</option>`).join("")}<option value="__libre">Escribir una nueva</option></select><button type="button" class="btn sm" data-act="opq-rot">Otras preguntas</button></div>
-    <fieldset class="opts"><legend>¿A quién?</legend><label class="mchk"><input type="checkbox" name="todos" data-act-change="post-todos" checked><span>Todos los clientes activos</span></label>
-    <div class="post-para" hidden>${cl.map(c => `<label class="mchk"><input type="checkbox" name="para" value="${esc(c.id)}"><span>${esc(c.nombre)}</span></label>`).join("")}</div></fieldset>
-    <div class="f"><label for="opl-d">Días abierta</label><select id="opl-d" name="dias">${[3, 5, 7, 10, 14].map(d => `<option value="${d}" ${d === 7 ? "selected" : ""}>${d} días</option>`).join("")}</select><span class="tiny muted">Se cierra sola al terminar. También puedes cerrarla antes.</span></div>
-    <button class="btn pri block">Publicar</button><button type="button" class="btn ghost" data-act="close">Cancelar</button></form>`);
-}
-async function saveOpinionForm(f) {
-  const used = {}; const preguntas = [...f.querySelectorAll(".opq")].map(r => { let id = r.dataset.id; used[id] = (used[id] || 0) + 1; if (used[id] > 1) id += "_" + used[id]; return { id, tipo: r.dataset.tipo, p: r.querySelector("textarea").value.trim() }; }).filter(p => p.p);
-  if (!preguntas.length) { toast("Pon al menos una pregunta"); return; }
-  const para = f.todos.checked ? null : [...f.querySelectorAll('[name="para"]:checked')].map(i => i.value);
-  if (para && !para.length) { toast("Elige al menos un cliente o marca «Todos»"); return; }
-  const ahora = new Date(); const b = f.querySelector("button.pri"); b.disabled = true;
-  try { await q(sb.from("encuestas").insert({ titulo: f.titulo.value.trim() || "Tu opinión", preguntas, para, abre: ahora.toISOString(), cierra: new Date(ahora.getTime() + (+f.dias.value || 7) * 864e5).toISOString() })); sheet(""); toast("¡Publicada! Les llega un aviso en unos minutos"); route(); }
-  catch (e) { toast(errMsg(e)); b.disabled = false; }
+// ---- Entrenador: ficha del cliente › Cierres de bloque (objetivos + opinión)
+const opVal = (p, v) => Array.isArray(v) ? v.map(x => `<span class="chip">${esc(x)}</span>`).join(" ") : p.tipo === "escala5" ? `${esc(v)} de 5` : p.tipo === "nps" ? `${esc(v)} de 10` : esc(v);
+const bloqFin = b => { const ws = b.semanas || []; return (ws.length && ws[ws.length - 1].fin) || b.fin || ""; };
+const bloqIni = b => { const ws = b.semanas || []; return (ws.length && ws[0].inicio) || b.inicio || ""; };
+async function tabCierres(c, pl) {
+  const [es, rs] = await Promise.all([q(sb.from("encuestas").select("*").eq("client_id", c.id).order("abre", { ascending: false })), q(sb.from("encuesta_respuestas").select("*").eq("client_id", c.id))]);
+  S.op = { es, rs, cl: [c] };
+  const bl = (pl.bloques || []).filter(b => b.id && bloqFin(b)); const t = today();
+  const act = bl.filter(b => bloqIni(b) <= t).sort((a, b) => bloqIni(b).localeCompare(bloqIni(a)))[0];
+  const nomB = id => ((bl.find(b => String(b.id) === String(id)) || {}).nombre) || "";
+  const pend = act && !es.some(e => String(e.bloque_id) === String(act.id));
+  const card = e => { const r = rs.find(x => x.encuesta_id === e.id); const ab = opAbierta(e); const R = (r && r.respuestas) || {}; const P = e.preguntas || [];
+    const imp = P.filter(p => p.importante && R[p.id] != null); const resto = P.filter(p => !p.importante && R[p.id] != null && R[p.id] !== "");
+    return `<section class="card cierc"><div class="ophd"><span class="grow"><h2 style="margin:0">${esc(e.tipo === "cierre" ? (nomB(e.bloque_id) || "Cierre de bloque") : e.titulo || "Opinión")}</h2><span class="tiny muted">${esc(fdate(e.abre.slice(0, 10), { day: "numeric", month: "long" }))} · ${r ? "respondido " + esc(relTime(r.created_at)) : ab ? `pendiente${e.cierra ? ", abierto hasta el " + esc(fdate(e.cierra.slice(0, 10), { weekday: "short", day: "numeric" })) : ""}` : "cerrado sin respuesta"}</span></span>
+      <span class="chip ${r ? "ok" : ab ? "warn" : ""}">${r ? "Respondido" : ab ? "Pendiente" : "Sin respuesta"}</span>${!r && ab ? `<button class="btn sm ghost" data-act="op-close" data-id="${esc(e.id)}">Cerrar</button>` : ""}</div>
+      ${r ? `${imp.length ? `<div class="cierimp">${imp.map(p => `<div class="opa"><span class="tiny muted">${esc(p.p)}</span><p>${opVal(p, R[p.id])}</p></div>`).join("")}</div>` : ""}
+      ${resto.map(p => `<div class="opa${opPriv(p) ? " priv" : ""}"><span class="tiny muted">${esc(p.p)}${opPriv(p) ? " · solo para ti" : ""}</span><p>${opVal(p, R[p.id])}</p></div>`).join("")}
+      <footer class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px"><span class="chip ${r.permiso === "no" ? "" : "acc"}">${r.permiso === "nombre" ? "📸 Con su nombre" : r.permiso === "anonimo" ? "📸 Sin su nombre" : "Solo para ti"}</span>${r.publicada ? `<span class="chip ok">Historia creada</span>` : ""}<span class="grow"></span>
+      <button class="btn sm ghost" data-act="op-copy" data-id="${esc(r.id)}">Copiar texto</button>${r.permiso !== "no" && opTextos(e, r).length ? `<button class="btn sm pri" data-act="op-story" data-id="${esc(r.id)}">Crear historia</button>` : ""}</footer>`
+      : `<p class="small muted" style="margin:6px 0 0">${ab ? "Le llegó un aviso y lo tiene en «Hoy» y en «Comunidad». Si no responde en 3 días le llega un recordatorio." : "Se cerró sin que respondiera."}</p>`}</section>`; };
+  return `<div class="card"><h2>Cierres de bloque</h2><p class="small muted" style="margin:0">En la última semana de cada mesociclo le llega solo un cuestionario: qué busca ahora con sus palabras, sus objetivos, cómo ha ido el bloque y su opinión. Úsalo para el cierre y para diseñar el siguiente bloque.${c.user_id ? "" : " Todavía no tiene cuenta en la app, así que aún no le puede llegar."}</p>
+    ${pend && c.user_id ? `<button class="btn pri" style="margin-top:10px" data-act="op-send" data-b="${esc(act.id)}" data-f="${esc(bloqFin(act))}">Enviárselo ya (${esc(act.nombre || "bloque actual")})</button>` : ""}</div>
+  ${es.length ? es.map(card).join("") : `<div class="card empty">Aún no ha tenido ningún cierre de bloque.</div>`}`;
 }
 const opFind = id => { const r = ((S.op || {}).rs || []).find(x => x.id === id); return r ? { r, e: S.op.es.find(x => x.id === r.encuesta_id) || {}, c: S.op.cl.find(c => c.id === r.client_id) } : null; };
 function opCopy(id) {
@@ -1104,14 +1109,13 @@ async function pushCoachCard() {
   <div class="pushdia"><label class="chkrow"><input type="checkbox" name="cuest" ${on("cuest") ? "checked" : ""}><span><b>Recordatorio del cuestionario</b><small>Si a esa hora no ha rellenado el cuestionario diario de hoy.</small></span></label><label class="pushh"><span class="tiny muted">Hora</span><input name="hora_cuest" type="time" value="${esc(v.hora_cuest || "11:00")}"></label></div>
   <h3 class="pushsub">Automatizaciones</h3>
   ${it("meso", "Fin de mesociclo (aviso a ti)", "Una semana antes de que termine el mesociclo de un cliente, para preparar el siguiente y el informe de cierre.")}
-  <label class="chkrow"><input type="checkbox" name="opmes" ${v.opmes === true ? "checked" : ""}><span><b>Recordatorio de la opinión del mes (aviso a ti)</b><small>Los últimos días del mes, si aún no has lanzado ninguna. Nunca se envía sola a los clientes.</small></span></label>
   <label class="chkrow"><input type="checkbox" name="bienv" ${on("bienv") ? "checked" : ""}><span><b>Bienvenida a clientes nuevos</b><small>Al darlo de alta le dejo este mensaje en su app. El cuestionario inicial le sale solo al entrar. Los entrenos los programas tú.</small></span></label>
   <textarea name="bienv_txt" rows="3" aria-label="Mensaje de bienvenida">${esc(v.bienv_txt || BIENV_TXT)}</textarea>
   <div class="row"><span class="tiny muted grow">Se revisa cada 10 minutos.</span><button class="btn pri">Guardar</button></div></form>`;
 }
 async function savePushCfg(f) {
   let prev = {}; try { const r = await q(sb.from("ajustes").select("valor").eq("clave", "push").limit(1)); prev = (r[0] || {}).valor || {}; } catch { }
-  const valor = { ...prev, nuevas: f.nuevas.checked, dia: f.dia.checked, mensajes: f.mensajes.checked, revision: f.revision.checked, comunidad: f.comunidad.checked, hora_dia: f.hora_dia.value || "08:00", cuest: f.cuest.checked, hora_cuest: f.hora_cuest.value || "11:00", meso: f.meso.checked, opmes: f.opmes.checked, bienv: f.bienv.checked, bienv_txt: f.bienv_txt.value.trim() || BIENV_TXT };
+  const valor = { ...prev, nuevas: f.nuevas.checked, dia: f.dia.checked, mensajes: f.mensajes.checked, revision: f.revision.checked, comunidad: f.comunidad.checked, hora_dia: f.hora_dia.value || "08:00", cuest: f.cuest.checked, hora_cuest: f.hora_cuest.value || "11:00", meso: f.meso.checked, bienv: f.bienv.checked, bienv_txt: f.bienv_txt.value.trim() || BIENV_TXT };
   try { await q(sb.from("ajustes").upsert({ clave: "push", valor, updated_at: new Date().toISOString() }, { onConflict: "clave" })); toast("Avisos guardados"); } catch (e) { toast(errMsg(e)); }
 }
 async function pushTest(cid, b) {
@@ -2347,7 +2351,7 @@ async function viewInicio() {
   activos.filter(c => c.user_id && !ultimo(c.id)).forEach(c => at.push({ p: 5, k: "warn", c: c.id, t: "Sin registrar nada en 7 días", s: c.nombre, a: go(c.id, "plan"), b: "Ver" }));
   Object.entries(loadBy).forEach(([cid, L]) => { if (!activos.some(c => c.id === cid)) return; cargaAlertas(L, t, raT.some(r => r.client_id === cid && r.protocolo === "tendon")).forEach(txt => at.push({ p: 1, k: "warn", c: cid, t: "Pico de carga", s: `${clientName(cid)} · ${txt}`, a: go(cid, "evo"), b: "Ver" })); });
   skp.filter(x => esSaltada(x) && !x.resultado.visto).forEach(x => at.push({ d: x.id, p: x.resultado.motivo === "molestia" ? 1 : 4, k: x.resultado.motivo === "molestia" ? "bad" : "warn", c: x.client_id, t: `No hizo ${x.titulo}`, s: `${clientName(x.client_id)} · ${skipTxt(x.resultado)}`, a: go(x.client_id, "plan"), b: "Ver" }));
-  opin.forEach(r => at.push({ p: 5, k: "info", c: r.client_id, t: "Nueva opinión" + (r.permiso !== "no" ? " 📸" : ""), s: `${clientName(r.client_id)} · ${relTime(r.created_at)}`, a: `data-act="go" data-h="opiniones"`, b: "Leer" }));
+  opin.forEach(r => at.push({ p: 4, k: "acc", c: r.client_id, t: "Cierre de bloque respondido" + (r.permiso !== "no" ? " 📸" : ""), s: `${clientName(r.client_id)} · ${relTime(r.created_at)}`, a: `data-act="go-cierre" data-cid="${esc(r.client_id)}"`, b: "Leer" }));
   drafts.forEach(r => at.push({ p: 6, k: "info", c: r.client_id, t: "Informe en borrador", s: `${clientName(r.client_id)} · ${fdate(r.fecha, { day: "numeric", month: "short" })}`, a: go(r.client_id, "informes"), b: "Publicar" }));
   at.sort((a, b) => a.p - b.p);
   // ---- KPIs
@@ -3384,7 +3388,7 @@ async function saveNewClient(f) {
 }
 
 /* ================= Entrenador: ficha del cliente ================= */
-const CTABS = [["seg", "Seguimiento", "seg"], ["plan", "Planificación", "plan"], ["evo", "Evolución", "evo"], ["informes", "Revisiones", "doc"], ["readapt", "Readaptación", "readapt"], ["nutri", "Nutrición", "nutri"], ["info", "Información", "info"], ["inicial", "Cuestionario inicial", "doc"], ["cuenta", "Cuenta", "key"]];
+const CTABS = [["seg", "Seguimiento", "seg"], ["plan", "Planificación", "plan"], ["evo", "Evolución", "evo"], ["informes", "Revisiones", "doc"], ["cierres", "Cierres de bloque", "doc"], ["readapt", "Readaptación", "readapt"], ["nutri", "Nutrición", "nutri"], ["info", "Información", "info"], ["inicial", "Cuestionario inicial", "doc"], ["cuenta", "Cuenta", "key"]];
 async function viewCoachClient(cid) {
   if (S.coach.cid !== cid) { S.coach.cid = cid; S.coach.calM = null; S.coach.volW = null; if (!S.coach.tabFix) S.coach.tab = "seg"; }
   S.coach.tabFix = false;
@@ -3396,7 +3400,7 @@ async function viewCoachClient(cid) {
   const pl = reuse ? S.coach.pl : pr[0] || { client_id: cid, bloques: [], habitos: [], objetivo: "", progreso_visible: ["peso", "fuerza", "medidas", "fotos", "bienestar", "tests"] };
   if (!reuse) { const MZ = (c.ficha || {}).mesos || []; pl.bloques = (pl.bloques || []).map((b, i) => ({ ...b, ...(MZ[i] || {}) })); }
   S.coach.c = c; S.coach.pl = pl;
-  const body = tab === "seg" ? await tabSeg(c, pl) : tab === "plan" ? await tabPlan(c, pl) : tab === "info" ? await tabInfo(c, pl) : tab === "readapt" ? await tabReadapt(c) : tab === "inicial" ? await tabInicial(c) : tab === "evo" ? await tabEvo(c, pl) : tab === "nutri" ? await tabNutri(c, pl) : tab === "informes" ? await tabInformes(c) : tabCuenta(c, pl) + await consentInfo(c.id) + archivarCard(c);
+  const body = tab === "seg" ? await tabSeg(c, pl) : tab === "plan" ? await tabPlan(c, pl) : tab === "info" ? await tabInfo(c, pl) : tab === "readapt" ? await tabReadapt(c) : tab === "inicial" ? await tabInicial(c) : tab === "evo" ? await tabEvo(c, pl) : tab === "nutri" ? await tabNutri(c, pl) : tab === "informes" ? await tabInformes(c) : tab === "cierres" ? await tabCierres(c, pl) : tabCuenta(c, pl) + await consentInfo(c.id) + archivarCard(c);
   const alertas = ((c.ficha || {}).salud || []).filter(s => String(s).startsWith("!"));
   const mainHTML = `${archBanner(c)}<div class="chead">${avatar(c.nombre, "lg", c.id)}<div class="grow"><h1>${esc(c.nombre)}</h1><div class="cmeta">${(c.ficha || {}).perfil && PERFILES[c.ficha.perfil] ? `<span class="chip">${esc(PERFILES[c.ficha.perfil])}</span>` : ""}<span class="chip ${c.estado === "activo" ? "ok" : "warn"}">${esc(c.estado === "activo" ? "Activo" : cap(c.estado))}</span><span class="tiny muted">${c.user_id ? "Usa la app" : "Sin cuenta todavía"}</span></div></div></div>${body}`;
   const rail = document.querySelector("#app .rail");
@@ -4804,6 +4808,7 @@ document.addEventListener("click", async ev => {
       case "lead-del": if (confirm("¿Borrar esta solicitud y sus datos?")) { await q(sb.from("leads").delete().eq("id", id)); sheet(""); toast("Borrada"); route(); } break;
       case "day-open": await openDay(a.dataset.d); break;
       case "go-tab": S.coach.tabFix = true; S.coach.tab = a.dataset.t; S.coach.cid = null; if (location.hash === "#c-" + a.dataset.cid) route(); else location.hash = "c-" + a.dataset.cid; break;
+      case "go-cierre": S.coach.tabFix = true; S.coach.tab = "cierres"; S.coach.cid = null; location.hash = "c-" + a.dataset.cid; break;
       case "go-inicial": S.coach.tabFix = true; S.coach.tab = "inicial"; S.coach.cid = null; location.hash = "c-" + a.dataset.cid; break;
       case "copy": { const t = $("#" + a.dataset.src); try { await navigator.clipboard.writeText(t.value); toast("Copiado"); } catch { t.select(); document.execCommand("copy"); toast("Copiado"); } break; }
       case "copy-txt": try { await navigator.clipboard.writeText(a.dataset.t); toast("Copiado"); } catch { toast(a.dataset.t); } break;
@@ -4854,10 +4859,8 @@ document.addEventListener("click", async ev => {
       case "skip": openSkip(id); break;
       case "rep-share": repShare(id); break;
       case "rv-tab": { const s0 = a.closest(".rv-c"); s0.querySelectorAll("[data-act=rv-tab]").forEach(b => b.setAttribute("aria-selected", String(b === a))); s0.querySelectorAll(".rv-fz").forEach(d => d.hidden = d.dataset.i !== a.dataset.i); break; }
-      case "op-new": openOpinionForm(); break;
-      case "opq-del": a.closest(".opq").remove(); break;
-      case "opq-rot": { const l = $("#opl-q"); S.opRot = (S.opRot || 0) + 1; if (l) l.innerHTML = OP_ROT[S.opRot % OP_ROT.length].map(x => opRow(opQ(x))).join(""); break; }
-      case "op-close": if (!confirm("¿Cerrar esta opinión? Ya no podrán responder.")) break; try { await q(sb.from("encuestas").update({ cerrada: true }).eq("id", id)); toast("Opinión cerrada"); route(); } catch (e) { toast(errMsg(e)); } break;
+      case "op-send": { a.disabled = true; try { await q(sb.rpc("crear_cierre", { p_cid: S.coach.cid, p_bloque: a.dataset.b, p_fin: a.dataset.f })); toast("Enviado. Le llega un aviso en unos minutos"); S.coach.keep = true; route(); } catch (e) { toast(errMsg(e)); a.disabled = false; } break; }
+      case "op-close": if (!confirm("¿Cerrarlo? Ya no podrá responder.")) break; try { await q(sb.from("encuestas").update({ cerrada: true }).eq("id", id)); toast("Cerrado"); S.coach.keep = true; route(); } catch (e) { toast(errMsg(e)); } break;
       case "op-copy": opCopy(id); break;
       case "op-story": openOpStory(id); break;
       case "op-story-k": S.opStory = { id, k: +a.dataset.k }; document.querySelectorAll(".opsi").forEach(b => b.setAttribute("aria-pressed", String(b === a))); { const pv = $("#op-prev"); if (pv) pv.outerHTML = `<div id="op-prev" class="empty">Preparando la imagen…</div>`; } opStoryRender(); break;
@@ -5091,7 +5094,7 @@ document.addEventListener("change", ev => {
   if (el.dataset && /^ra-/.test(el.dataset.actChange || "")) raAction(el.dataset.actChange, el);
   if (el.dataset && el.dataset.actChange === "copsem-prev") copsemPrev();
   if (el.dataset && el.dataset.actChange === "copsem-modo") { const b = el.form.querySelector(".copcl"); if (b) b.hidden = el.value !== "otros"; }
-  if (el.dataset && el.dataset.actChange === "opq-add" && el.value) { const v = el.value; el.value = ""; const l = $("#opl-q"); const b = v === "__libre" ? { id: "libre" + Date.now().toString(36), tipo: "texto", p: "" } : opQ(v); if (l && b) { l.insertAdjacentHTML("beforeend", opRow(b)); const t = l.lastElementChild.querySelector("textarea"); if (t) t.focus(); } }
+  if (el.dataset && el.dataset.multi) opSync(el.form);
   if (el.dataset && el.dataset.actChange === "post-todos") { const b = el.form.querySelector(".post-para"); if (b) b.hidden = el.checked; }
   if (el.dataset && el.dataset.actChange === "test-name") { const t = (S.coach.tests || []).filter(x => tKey(x.nombre) === tKey(el.value)).pop(); if (t) { const f = el.form; f.categoria.value = t.categoria || f.categoria.value; f.unidad.value = t.unidad || ""; f.menos.checked = !!t.mejor_es_menos; f.nombre.value = t.nombre; } }
   if (el.form && el.form.id === "f-com") { const d = comRead(el.form); comSaveDraft(d); el.closest(".cq") && el.closest(".cq").classList.remove("err");
@@ -5109,7 +5112,7 @@ document.addEventListener("change", ev => {
 });
 document.addEventListener("submit", ev => {
   ev.preventDefault(); const f = ev.target;
-  const map = { "f-woe": saveWoEdit, "f-mfa": doMfa, "f-mfa-on": mfaOn, "f-salud": saveSalud, "f-extra": saveExtra, "f-les": saveLes, "f-readnew": raNew, "f-archnow": archNow, "f-pushcfg": savePushCfg, "f-pay": savePay, "f-paycfg": savePayCfg, "f-consent": saveConsent, "f-legal": saveLegal, "f-restore": restoreOpen, "f-post": savePost, "f-skip": saveSkip, "f-op": saveOpinion, "f-opl": saveOpinionForm, "f-login": doLogin, "f-contacto": enviarContacto, "f-lead": saveLead, "f-com": comNext, "f-com-fin": comEnviar, "f-alta": doAlta, "f-alta-codigo": doAltaCodigo, "f-olvido": doOlvido, "f-nueva": doNueva, "f-rcod": doRecCodigo, "f-well": saveWellness, "f-peso": savePeso, "f-workout": () => openFin(), "f-fin": saveWorkout, "f-med": saveMedidas, "f-fotos": saveFotos, "f-item": saveItem,
+  const map = { "f-woe": saveWoEdit, "f-mfa": doMfa, "f-mfa-on": mfaOn, "f-salud": saveSalud, "f-extra": saveExtra, "f-les": saveLes, "f-readnew": raNew, "f-archnow": archNow, "f-pushcfg": savePushCfg, "f-pay": savePay, "f-paycfg": savePayCfg, "f-consent": saveConsent, "f-legal": saveLegal, "f-restore": restoreOpen, "f-post": savePost, "f-skip": saveSkip, "f-op": saveOpinion, "f-login": doLogin, "f-contacto": enviarContacto, "f-lead": saveLead, "f-com": comNext, "f-com-fin": comEnviar, "f-alta": doAlta, "f-alta-codigo": doAltaCodigo, "f-olvido": doOlvido, "f-nueva": doNueva, "f-rcod": doRecCodigo, "f-well": saveWellness, "f-peso": savePeso, "f-workout": () => openFin(), "f-fin": saveWorkout, "f-med": saveMedidas, "f-fotos": saveFotos, "f-item": saveItem,
     "f-newc": saveNewClient, "f-asig": saveAsig, "f-ev": saveEvent, "f-asigprog": asignarPrograma, "f-progcal": progDesdeCal, "f-copsem": copiarSemana, "f-borsem": borrarSemana, "f-mz": saveMz, "f-meso": saveMeso, "f-info": saveInfo, "f-test": saveTest, "f-nutri": saveNutri, "f-cuenta": saveCuenta,
     "f-ex": saveEx, "f-wt": saveWt, "f-wtas": wtAsignar, "f-pi": saveProgItem, "f-prog": saveProg };
   if (f.id === "f-rep") return saveReport(f, ev.submitter && ev.submitter.value === "1");

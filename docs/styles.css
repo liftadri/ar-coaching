@@ -2185,3 +2185,15 @@ table .chip{white-space:nowrap}
 }
 .exf-pat{align-items:center;gap:12px;flex-wrap:wrap;margin:4px 0 10px}
 .exf-pat select{max-width:320px}
+/* Cierre de bloque */
+.opnps.op5{grid-template-columns:repeat(5,1fr)}
+.opimp{border:1.5px solid var(--accent)!important;border-radius:14px;padding:12px!important;background:linear-gradient(135deg,var(--accent-soft),transparent 75%)}
+.opbadge{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.02em;color:#fff;background:var(--accent);border-radius:999px;padding:2px 8px;margin:0 6px 6px 0;vertical-align:middle}
+.opimp legend,.opimp>label{font-weight:700}.opay{margin:-2px 0 2px}
+.opchips{display:flex;flex-wrap:wrap;gap:6px}.opchip{position:relative}.opchip input{position:absolute;opacity:0;inset:0}
+.opchip span{display:inline-block;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:14px;cursor:pointer}
+.opchip input:checked+span{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}.opchip input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.opotros{margin-top:4px}
+.cierc{display:flex;flex-direction:column;gap:10px}.cierimp{border:1.5px solid var(--accent);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:10px;background:var(--accent-soft)}
+.cierc .opa .chip{margin:2px 2px 0 0}
+.opimp>legend{float:left;width:100%}.opimp>legend+*{clear:both}
