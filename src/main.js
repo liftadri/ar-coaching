@@ -1905,7 +1905,7 @@ async function viewInformes() {
 }
 /* ================= Revisión semanal: bloque visual (constancia, récords, fuerza, objetivos) ================= */
 // Se calcula al guardar o publicar (solo el entrenador puede leer la ficha privada) y se guarda en reports.visual
-const RV_BLOQ = [["constancia", "Constancia y racha"], ["records", "Récords de la semana"], ["fuerza", "Gráfica de fuerza"], ["objetivos", "Objetivos del mesociclo"]];
+const RV_BLOQ = [["constancia", "Constancia y racha"], ["records", "Récords de la semana"], ["fuerza", "Gráfica de fuerza"], ["objetivos", "Objetivos del mesociclo (solo en la última semana)"]];
 async function repVisual(cid, fecha, ocultar = []) {
   const ini = addDays(fecha, -6), desde = addDays(ini, -7 * 11);
   const [as, wo, cr, pr, ts] = await Promise.all([
@@ -1931,6 +1931,8 @@ async function repVisual(cid, fecha, ocultar = []) {
   const MZ = ((cr[0] || {}).ficha || {}).mesos || []; const bl = ((pr[0] || {}).bloques || []).map((b, i) => ({ ...b, ...(MZ[i] || {}) }));
   const b = bl.find(b => { const ws = b.semanas || []; const a = ws.length ? ws[0].inicio : b.inicio, z = ws.length ? ws[ws.length - 1].fin : b.fin; return a && z && a <= fecha && ini <= z; });
   const mIni = b ? ((b.semanas || [])[0] || {}).inicio || b.inicio : addDays(ini, -35);
+  // Las barras de objetivos solo salen en la revisión de la última semana del mesociclo (resumen del bloque)
+  if (b) { const ws = b.semanas || []; const z = ws.length ? ws[ws.length - 1].fin : b.fin; V.fin = !!z && fecha >= addDays(z, -6); }
   // Fuerza: e1RM máximo por semana de los ejercicios clave desde el inicio del mesociclo
   const cnt = {}; sets.filter(x => x.fecha >= mIni).forEach(x => cnt[x.ejercicio] = (cnt[x.ejercicio] || 0) + 1);
   const claves = (b && b.clave && b.clave.length ? b.clave : [...new Set([...((b && b.objetivos) || []).filter(o => o.fuente === "e1rm" && o.ref).map(o => o.ref), ...Object.entries(cnt).sort((x, y) => y[1] - x[1]).map(x => x[0])])]).slice(0, 3);
@@ -1949,7 +1951,7 @@ function repVisualHTML(r) {
     <div><b>${c.hechos === c.total ? "Todos los entrenos hechos" : c.hechos + " de " + c.total + " entrenos hechos"}</b><small>${Math.round(p * 100)} % de lo planificado</small></div>${c.racha >= 2 ? `<div class="rv-streak"><b>🔥 ${c.racha}</b><span>semanas<br>seguidas</span></div>` : ""}</div>`; }
   let body = "";
   if (!off.has("records") && ((V.records || []).length || V.mejor)) body += `<section class="card rv-c"><h3>${(V.records || []).length ? "🏆 Récords de la semana" : "💪 Tu mejor serie de la semana"}</h3>${(V.records || []).length ? V.records.map(x => `<div class="rv-pr"><span class="rv-md" aria-hidden="true">🥇</span><div><b>${esc(x.ej)}</b><span>${esc(rvNum(x.kg, "kg"))} × ${esc(x.reps)}${x.rir != null && x.rir !== "" ? " · RIR " + esc(x.rir) : ""}</span></div><em>+${esc(fmt(x.pct, 1))} %</em></div>`).join("") + `<p class="tiny muted rv-nt">Mejora sobre tu mejor 1RM estimado anterior</p>` : `<div class="rv-pr"><span class="rv-md" aria-hidden="true">💪</span><div><b>${esc(V.mejor.ej)}</b><span>${esc(rvNum(V.mejor.kg, "kg"))} × ${esc(V.mejor.reps)}${V.mejor.rir != null && V.mejor.rir !== "" ? " · RIR " + esc(V.mejor.rir) : ""}</span></div></div>`}</section>`;
-  const fz = off.has("fuerza") ? [] : V.fuerza || [], ob = off.has("objetivos") ? [] : V.objetivos || [];
+  const fz = off.has("fuerza") ? [] : V.fuerza || [], ob = off.has("objetivos") || !V.fin ? [] : V.objetivos || [];
   if (fz.length || ob.length) {
     body += `<section class="card rv-c"><h3>📈 Tu progreso</h3>${fz.length ? `${fz.length > 1 ? `<div class="rv-tabs" role="tablist">${fz.map((f, i) => `<button type="button" role="tab" data-act="rv-tab" data-i="${i}" aria-selected="${i === 0}">${esc(f.ej)}</button>`).join("")}</div>` : `<p class="small" style="margin:0 0 4px;font-weight:700">${esc(fz[0].ej)}</p>`}
       ${fz.map((f, i) => { const a = f.pts[0][1], z = f.pts[f.pts.length - 1][1], d = a ? Math.round((z / a - 1) * 1000) / 10 : 0; return `<div class="rv-fz" data-i="${i}" ${i ? "hidden" : ""}><div class="rv-big"><b>${d >= 0 ? "+" : ""}${esc(fmt(d, 1))} %</b><span>1RM estimado desde el ${esc(fdate(f.desde, { day: "numeric", month: "short" }))}</span></div>${lineChart(f.pts.map(([x, y]) => ({ x, y })), { label: "1RM estimado", unit: "kg" })}</div>`; }).join("")}` : ""}
