@@ -1,0 +1,1082 @@
+[
+{
+"keeper": "Aductor en máquina",
+"orig": "Aductor en máquina",
+"members": [
+"Adductor en máquina",
+"Aducción de cadera en máquina",
+"Aducción de cadera sentado en máquina"
+]
+},
+{
+"keeper": "Abducción de cadera en máquina",
+"orig": "Abducción de cadera en máquina",
+"members": [
+"Abducción de cadera sentado en máquina"
+]
+},
+{
+"keeper": "Dead bug con peso",
+"orig": "Dead bug con peso",
+"members": [
+"Activación core anterior con musculatura respiratoria y palanca inferior y superior cruzada alterno con peso. (Dead-Bug)"
+]
+},
+{
+"keeper": "Dead bug",
+"orig": "Dead bug",
+"members": [
+"Activación core anterior con musculatura respiratoria y palanca inferior y superior cruzada alterno. (Dead-Bug)"
+]
+},
+{
+"keeper": "Aperturas en máquina",
+"orig": "Aperturas en máquina",
+"members": [
+"Aperturas en máquina (contractora)"
+]
+},
+{
+"keeper": "Pájaros en máquina",
+"orig": "Pájaros en máquina",
+"members": [
+"Contractora invertida",
+"Pájaros / contractora invertida",
+"Elevaciones posteriores (pájaros) en máquina"
+]
+},
+{
+"keeper": "Pájaros con mancuernas",
+"orig": "Pájaros con mancuernas",
+"members": [
+"Pájaros (elevaciones posteriores)",
+"Elevaciones posteriores (pájaros) con mancuernas"
+]
+},
+{
+"keeper": "Curl de bíceps con barra Z",
+"orig": "Curl de bíceps con barra Z",
+"members": [
+"Curl bíceps en Barra Z"
+]
+},
+{
+"keeper": "Curl de bíceps alterno con mancuernas",
+"orig": "Curl de bíceps alterno con mancuernas",
+"members": [
+"Curl alterno con mancuernas",
+"Curl de bíceps con mancuernas alterno"
+]
+},
+{
+"keeper": "Curl de bíceps con mancuernas",
+"orig": "Curl de bíceps con mancuernas",
+"members": [
+"Curl de bíceps con mancuernas (Curl Biceps 2 DB)"
+]
+},
+{
+"keeper": "Curl de bíceps con mancuernas sentado",
+"orig": "Curl de bíceps con mancuernas sentado",
+"members": [
+"Curl de bíceps simultáneo sentado",
+"Curl de bíceps simultáneo sentado con mancuernas"
+]
+},
+{
+"keeper": "Curl martillo con mancuernas",
+"orig": "Curl martillo con mancuernas",
+"members": [
+"Curl martillo",
+"Curl de bíceps martillo (Hammer Biceps 2 DB)"
+]
+},
+{
+"keeper": "Curl predicador",
+"orig": "Curl predicador",
+"members": [
+"Curl en banco Scott"
+]
+},
+{
+"keeper": "Curl femoral sentado",
+"orig": "Curl femoral sentado",
+"members": [
+"Curl femoral sentado en máquina"
+]
+},
+{
+"keeper": "Curl femoral tumbado",
+"orig": "Curl femoral tumbado",
+"members": [
+"Curl femoral tumbado en máquina"
+]
+},
+{
+"keeper": "Curl nórdico",
+"orig": "Curl nórdico",
+"members": [
+"Nordic hamstring curl"
+]
+},
+{
+"keeper": "Dominada asistida",
+"orig": "Dominada asistida",
+"members": [
+"Dominada asistida (máquina o banda)"
+]
+},
+{
+"keeper": "Dominada con agarre prono",
+"orig": "Dominada con agarre prono",
+"members": [
+"Dominada prona",
+"Dominadas pronas",
+"Dominada agarre prono"
+]
+},
+{
+"keeper": "Dominada con agarre supino",
+"orig": "Dominada con agarre supino",
+"members": [
+"Dominadas supinas",
+"Dominada agarre supino"
+]
+},
+{
+"keeper": "Dominada con agarre neutro",
+"orig": "Dominada con agarre neutro",
+"members": [
+"Dominadas neutras",
+"Dominada agarre neutro"
+]
+},
+{
+"keeper": "Dominada con agarre prono asistida con banda",
+"orig": "Dominada con agarre prono asistida con banda",
+"members": [
+"Dominada con agarre prono asistida con goma",
+"Dominada agarre prono asistida con banda"
+]
+},
+{
+"keeper": "Dominada con agarre neutro con lastre",
+"orig": "Dominada con agarre neutro con lastre",
+"members": [
+"Dominadas lastradas agarre neutro",
+"Dominada agarre neutro con lastre"
+]
+},
+{
+"keeper": "Dominada excéntrica con agarre prono",
+"orig": "Dominada excéntrica con agarre prono",
+"members": [
+"Dominada excéntrica"
+]
+},
+{
+"keeper": "Elevaciones laterales con mancuernas",
+"orig": "Elevaciones laterales con mancuernas",
+"members": [
+"Elevaciones laterales"
+]
+},
+{
+"keeper": "Elevaciones frontales con mancuernas",
+"orig": "Elevaciones frontales con mancuernas",
+"members": [
+"Elevaciones frontales"
+]
+},
+{
+"keeper": "Extensión de cuádriceps en máquina",
+"orig": "Extensión de cuádriceps en máquina",
+"members": [
+"Extensión de cuádriceps"
+]
+},
+{
+"keeper": "Extensión de cuádriceps en máquina unilateral",
+"orig": "Extensión de cuádriceps en máquina unilateral",
+"members": [
+"Extensión de cuádriceps unilateral"
+]
+},
+{
+"keeper": "Extensión de cuádriceps en máquina de palanca",
+"orig": "Extensión de cuádriceps en máquina de palanca",
+"members": [
+"Extensión de cuadriceps en máquina de palanca"
+]
+},
+{
+"keeper": "Extensión de tríceps en polea alta con barra",
+"orig": "Extensión de tríceps en polea alta con barra",
+"members": [
+"Tríceps en polea alta (Triceps Cable PushDown)",
+"Tríceps en polea alta",
+"Extensión de tríceps en polea alta",
+"Extensiones de triceps (polea)"
+]
+},
+{
+"keeper": "Extensión de tríceps sobre la cabeza en polea con cuerda",
+"orig": "Extensión de tríceps sobre la cabeza en polea con cuerda",
+"members": [
+"Extensión de tríceps sobre la cabeza en polea"
+]
+},
+{
+"keeper": "Extensión de tríceps sobre la cabeza con mancuerna a dos manos",
+"orig": "Extensión de tríceps sobre la cabeza con mancuerna a dos manos",
+"members": [
+"Extensión de tríceps con mancuerna sobre la cabeza"
+]
+},
+{
+"keeper": "Fondos en paralelas",
+"orig": "Fondos en paralelas",
+"members": [
+"Fondos de tríceps (Dips)"
+]
+},
+{
+"keeper": "Elevación de talones sentado en máquina",
+"orig": "Elevación de talones sentado en máquina",
+"members": [
+"Gemelos sentado",
+"Gemelos sentado en máquina",
+"Elevación de gemelos sentado"
+]
+},
+{
+"keeper": "Elevación de talones de pie en multipower",
+"orig": "Elevación de talones de pie en multipower",
+"members": [
+"Gemelo en multipower"
+]
+},
+{
+"keeper": "Elevación de talones en prensa",
+"orig": "Elevación de talones en prensa",
+"members": [
+"Elevación de gemelos en prensa"
+]
+},
+{
+"keeper": "Elevación de talones en prensa unilateral",
+"orig": "Elevación de talones en prensa unilateral",
+"members": [
+"Elevación de gemelo unilateral en prensa"
+]
+},
+{
+"keeper": "Hiperextensión a 45°",
+"orig": "Hiperextensión a 45°",
+"members": [
+"Hiperextensión 45°",
+"Hiperextensiones"
+]
+},
+{
+"keeper": "Hip thrust con barra",
+"orig": "Hip thrust con barra",
+"members": [
+"Hip thrust en banco (Bench Hip Thrust)"
+]
+},
+{
+"keeper": "Jalón al pecho agarre neutro",
+"orig": "Jalón al pecho agarre neutro",
+"members": [
+"Jalón agarre neutro",
+"Jalón al pecho con agarre neutro",
+"Jalón al pecho agarre neutro (pesado)"
+]
+},
+{
+"keeper": "Jalón al pecho agarre prono ancho",
+"orig": "Jalón al pecho agarre prono ancho",
+"members": [
+"Jalón al pecho con agarre prono",
+"Jalón al pecho prono"
+]
+},
+{
+"keeper": "Jalón unilateral en máquina de palanca",
+"orig": "Jalón unilateral en máquina de palanca",
+"members": [
+"Jalón en máquina unilateral de palanca"
+]
+},
+{
+"keeper": "Jalón unilateral en polea",
+"orig": "Jalón unilateral en polea",
+"members": [
+"Jalón unilateral"
+]
+},
+{
+"keeper": "Press en landmine de pie a un brazo",
+"orig": "Press en landmine de pie a un brazo",
+"members": [
+"Landmine press unilateral de pie (Standing 1 Arm Shoulder Landmine Press)",
+"Press landmine unilateral"
+]
+},
+{
+"keeper": "Press en landmine de pie",
+"orig": "Press en landmine de pie",
+"members": [
+"Landmine press"
+]
+},
+{
+"keeper": "Press en landmine explosivo (punch)",
+"orig": "Press en landmine explosivo (punch)",
+"members": [
+"Landmine punch press"
+]
+},
+{
+"keeper": "Press en landmine explosivo (punch) a un brazo",
+"orig": "Press en landmine explosivo (punch) a un brazo",
+"members": [
+"Landmine punch press unilateral"
+]
+},
+{
+"keeper": "Leñador (woodchop) de alto a bajo en polea",
+"orig": "Leñador (woodchop) de alto a bajo en polea",
+"members": [
+"Leñador en polea",
+"Leñador en polea (de alto a bajo)",
+"Leñador de arriba a abajo"
+]
+},
+{
+"keeper": "Leñador (woodchop) horizontal en polea",
+"orig": "Leñador (woodchop) horizontal en polea",
+"members": [
+"Woodchopper horizontal"
+]
+},
+{
+"keeper": "Paseo del granjero con dos kettlebells",
+"orig": "Paseo del granjero con dos kettlebells",
+"members": [
+"Marcha del granjero con KB",
+"Marcha del granjero"
+]
+},
+{
+"keeper": "Paseo del granjero con mancuernas",
+"orig": "Paseo del granjero con mancuernas",
+"members": [
+"Paseo del granjero (farmer carry)"
+]
+},
+{
+"keeper": "Paseo del granjero en zancadas con kettlebells",
+"orig": "Paseo del granjero en zancadas con kettlebells",
+"members": [
+"Marcha del granjero en zancadas con KB"
+]
+},
+{
+"keeper": "Press Pallof de pie en polea",
+"orig": "Press Pallof de pie en polea",
+"members": [
+"Pallof press",
+"Pallof press en polea"
+]
+},
+{
+"keeper": "Press Pallof dinámico de pie",
+"orig": "Press Pallof dinámico de pie",
+"members": [
+"Pallof dinámico",
+"Pallof dinámico de pie",
+"Press Pallof Dinámico en bipedestación"
+]
+},
+{
+"keeper": "Press Pallof caminando lateral",
+"orig": "Press Pallof caminando lateral",
+"members": [
+"Pallof press caminando"
+]
+},
+{
+"keeper": "Peso muerto con barra hexagonal",
+"orig": "Peso muerto con barra hexagonal",
+"members": [
+"Peso muerto con barra hexagonal (Trap Bar Deadlift)"
+]
+},
+{
+"keeper": "Peso muerto rumano con barra",
+"orig": "Peso muerto rumano con barra",
+"members": [
+"Peso muerto rumano",
+"Peso muerto rumano con barra."
+]
+},
+{
+"keeper": "Peso muerto rumano a una pierna",
+"orig": "Peso muerto rumano a una pierna",
+"members": [
+"Peso muerto a una pierna",
+"Peso muerto rumano unilateral"
+]
+},
+{
+"keeper": "Plancha lateral",
+"orig": "Plancha lateral",
+"members": [
+"Plancha lateral (side plank)"
+]
+},
+{
+"keeper": "Press de banca con barra",
+"orig": "Press de banca con barra",
+"members": [
+"Press banca con barra",
+"Press de banca con barra (Bench Press)"
+]
+},
+{
+"keeper": "Press de banca con mancuernas",
+"orig": "Press de banca con mancuernas",
+"members": [
+"Press banca con mancuernas"
+]
+},
+{
+"keeper": "Press de banca inclinado con mancuernas",
+"orig": "Press de banca inclinado con mancuernas",
+"members": [
+"Press inclinado con mancuernas",
+"Press de banca inclinado con 2 mancuernas (2 DB Incline Bench Press)"
+]
+},
+{
+"keeper": "Press de banca inclinado con barra",
+"orig": "Press de banca inclinado con barra",
+"members": [
+"Press inclinado con barra"
+]
+},
+{
+"keeper": "Press de banca declinado con barra",
+"orig": "Press de banca declinado con barra",
+"members": [
+"Press declinado"
+]
+},
+{
+"keeper": "Press de banca inclinado en multipower",
+"orig": "Press de banca inclinado en multipower",
+"members": [
+"Press de pecho inclinado en multipower",
+"Press inclinado en multipower"
+]
+},
+{
+"keeper": "Press de banca con barra agarre cerrado",
+"orig": "Press de banca con barra agarre cerrado",
+"members": [
+"Press cerrado",
+"Press cerrado con barra"
+]
+},
+{
+"keeper": "Press militar con barra de pie",
+"orig": "Press militar con barra de pie",
+"members": [
+"Press militar",
+"Press militar con barra (Military Press)",
+"Press militar con barra"
+]
+},
+{
+"keeper": "Press militar con mancuernas sentado",
+"orig": "Press militar con mancuernas sentado",
+"members": [
+"Press de hombro estilo Militar con mancuernas."
+]
+},
+{
+"keeper": "Press militar en máquina",
+"orig": "Press militar en máquina",
+"members": [
+"Press de hombro en máquina"
+]
+},
+{
+"keeper": "Remo inclinado con barra agarre prono",
+"orig": "Remo inclinado con barra agarre prono",
+"members": [
+"Remo con barra",
+"Remo con barra (Bent over row)"
+]
+},
+{
+"keeper": "Remo con mancuerna a una mano apoyado en banco",
+"orig": "Remo con mancuerna a una mano apoyado en banco",
+"members": [
+"Remo con mancuerna a una mano",
+"Remo unilateral con mancuerna",
+"Remo unilateral con mancuerna (foco en dorsal)"
+]
+},
+{
+"keeper": "Remo en T",
+"orig": "Remo en T",
+"members": [
+"Remo T",
+"Remo en T con barra en landmine"
+]
+},
+{
+"keeper": "Remo Pendlay",
+"orig": "Remo Pendlay",
+"members": [
+"Remo Pendlay con barra"
+]
+},
+{
+"keeper": "Remo invertido",
+"orig": "Remo invertido",
+"members": [
+"Remo invertido en barra"
+]
+},
+{
+"keeper": "Rotación externa de hombro con banda a 90° de abducción",
+"orig": "Rotación externa de hombro con banda a 90° de abducción",
+"members": [
+"Rotación externa a 90° de abducción",
+"Rotación externa de hombro en 90º-90º abducción con goma elástica."
+]
+},
+{
+"keeper": "Rotación externa de hombro con banda a 0°",
+"orig": "Rotación externa de hombro con banda a 0°",
+"members": [
+"Rotación externa con banda"
+]
+},
+{
+"keeper": "Rotación externa de hombro en polea a 0°",
+"orig": "Rotación externa de hombro en polea a 0°",
+"members": [
+"Rotación externa de hombro en polea"
+]
+},
+{
+"keeper": "Rotación externa de hombro tumbado de lado con mancuerna",
+"orig": "Rotación externa de hombro tumbado de lado con mancuerna",
+"members": [
+"Rotación externa en decúbito lateral"
+]
+},
+{
+"keeper": "Rotación externa de hombro isométrica en pared",
+"orig": "Rotación externa de hombro isométrica en pared",
+"members": [
+"Isométrico de rotación externa de hombro"
+]
+},
+{
+"keeper": "Salto al cajón pies juntos",
+"orig": "Salto al cajón pies juntos",
+"members": [
+"Salto al cajón",
+"Salto al cajón grande con pies juntos.",
+"Salto a cajón alto"
+]
+},
+{
+"keeper": "Salto horizontal a pies juntos",
+"orig": "Salto horizontal a pies juntos",
+"members": [
+"Salto horizontal",
+"Saltos horizontales."
+]
+},
+{
+"keeper": "Salto vertical (CMJ)",
+"orig": "Salto vertical (CMJ)",
+"members": [
+"Salto vertical con contramovimiento (CMJ)"
+]
+},
+{
+"keeper": "Sentadilla hack en máquina",
+"orig": "Sentadilla hack en máquina",
+"members": [
+"Sentadilla Hacka",
+"Sentadilla hack"
+]
+},
+{
+"keeper": "Sentadilla trasera con barra a cajón",
+"orig": "Sentadilla trasera con barra a cajón",
+"members": [
+"Sentadilla a cajón",
+"Sentadilla trasera a cajón",
+"Sentadilla trasera con cajón"
+]
+},
+{
+"keeper": "Sentadilla trasera con barra con pausa abajo",
+"orig": "Sentadilla trasera con barra con pausa abajo",
+"members": [
+"Sentadilla trasera con pausa"
+]
+},
+{
+"keeper": "Sentadilla trasera",
+"orig": "Sentadilla trasera",
+"members": [
+"Sentadilla trasera con barra"
+]
+},
+{
+"keeper": "Sentadilla trasera en multipower",
+"orig": "Sentadilla trasera en multipower",
+"members": [
+"Sentadilla en multipower"
+]
+},
+{
+"keeper": "Sentadilla frontal",
+"orig": "Sentadilla frontal",
+"members": [
+"Sentadilla frontal con barra"
+]
+},
+{
+"keeper": "Sentadilla Zercher",
+"orig": "Sentadilla Zercher",
+"members": [
+"Sentadilla Zercher con barra"
+]
+},
+{
+"keeper": "Sentadilla española",
+"orig": "Sentadilla española",
+"members": [
+"Spanish squat"
+]
+},
+{
+"keeper": "Sentadilla búlgara",
+"orig": "Sentadilla búlgara",
+"members": [
+"Rear foot elevated split squat (RFESS)"
+]
+},
+{
+"keeper": "Sentadilla búlgara con mancuerna homolateral",
+"orig": "Sentadilla búlgara con mancuerna homolateral",
+"members": [
+"Sentadilla búlgara con una mancuerna homolateral"
+]
+},
+{
+"keeper": "Sentadilla goblet",
+"orig": "Sentadilla goblet",
+"members": [
+"Sentadilla goblet con mancuerna"
+]
+},
+{
+"keeper": "Sentadilla peso propio",
+"orig": "Sentadilla peso propio",
+"members": [
+"Sentadilla"
+]
+},
+{
+"keeper": "Zancada caminando con mancuernas",
+"orig": "Zancada caminando con mancuernas",
+"members": [
+"Zancada caminando",
+"Zancadas frontales andando con 2 mancuernas (2 DB Walking Lunges)"
+]
+},
+{
+"keeper": "Cargada con barra colgante de potencia",
+"orig": "Cargada con barra colgante de potencia",
+"members": [
+"Hang power clean"
+]
+},
+{
+"keeper": "Cargada con barra colgante",
+"orig": "Cargada con barra colgante",
+"members": [
+"Cargada colgante"
+]
+},
+{
+"keeper": "Cargada con barra de potencia",
+"orig": "Cargada con barra de potencia",
+"members": [
+"Cargada de potencia"
+]
+},
+{
+"keeper": "Push press",
+"orig": "Push press",
+"members": [
+"Push press con barra"
+]
+},
+{
+"keeper": "Slam con balón medicinal",
+"orig": "Slam con balón medicinal",
+"members": [
+"Slam con balón de frente"
+]
+},
+{
+"keeper": "Face pull",
+"orig": "Face pull",
+"members": [
+"Face pull en polea con cuerda"
+]
+},
+{
+"keeper": "Crunch en polea",
+"orig": "Crunch en polea",
+"members": [
+"Crunch en polea arrodillado"
+]
+},
+{
+"keeper": "Rueda abdominal",
+"orig": "Rueda abdominal",
+"members": [
+"Rueda abdominal de rodillas"
+]
+},
+{
+"keeper": "Hollow hold",
+"orig": "Hollow hold",
+"members": [
+"Hollow isométrico"
+]
+},
+{
+"keeper": "Copenhagen plank",
+"orig": "Copenhagen plank",
+"members": [
+"Plancha Copenhagen larga (pie apoyado)"
+]
+},
+{
+"keeper": "Pogo jumps",
+"orig": "Pogo jumps",
+"members": [
+"Pogo jumps a dos piernas"
+]
+},
+{
+"keeper": "Comba",
+"orig": "Comba",
+"members": [
+"Comba a dos pies"
+]
+},
+{
+"keeper": "Burpees",
+"orig": "Burpees",
+"members": [
+"Burpee"
+]
+},
+{
+"keeper": "Crunch abdominal",
+"orig": "Crunch abdominal",
+"members": [
+"Crunch"
+]
+},
+{
+"keeper": "Elíptica",
+"orig": "Elíptica",
+"members": [
+"Elíptica continua"
+]
+},
+{
+"keeper": "Bicicleta estática",
+"orig": "Bicicleta estática",
+"members": [
+"Bicicleta estática continua"
+]
+},
+{
+"keeper": "Remoergómetro",
+"orig": "Remoergómetro",
+"members": [
+"Remoergómetro continuo"
+]
+},
+{
+"keeper": "Escaladora",
+"orig": "Escaladora",
+"members": [
+"Escaladora (stair climber) continua"
+]
+},
+{
+"keeper": "Cinta de correr",
+"orig": "Cinta de correr",
+"members": [
+"Cinta carrera continua"
+]
+},
+{
+"keeper": "Assault bike",
+"orig": "Assault bike",
+"members": [
+"Bicicleta de aire continua"
+]
+},
+{
+"keeper": "Arrastre de trineo",
+"orig": "Arrastre de trineo",
+"members": [
+"Arrastre de trineo caminando hacia delante"
+]
+},
+{
+"keeper": "Paseo de maleta",
+"orig": "Paseo de maleta",
+"members": [
+"Paseo de maleta con mancuerna"
+]
+},
+{
+"keeper": "Patada de tríceps",
+"orig": "Patada de tríceps",
+"members": [
+"Patada de tríceps con mancuerna"
+]
+},
+{
+"keeper": "Press francés con barra Z",
+"orig": "Press francés con barra Z",
+"members": [
+"Press francés"
+]
+},
+{
+"keeper": "Press Arnold",
+"orig": "Press Arnold",
+"members": [
+"Press Arnold con mancuernas"
+]
+},
+{
+"keeper": "Prensa de piernas 45°",
+"orig": "Prensa de piernas 45°",
+"members": [
+"Prensa inclinada"
+]
+},
+{
+"keeper": "Prensa de piernas 45° unilateral",
+"orig": "Prensa de piernas 45° unilateral",
+"members": [
+"Prensa inclinada unilateral"
+]
+},
+{
+"keeper": "Prensa horizontal",
+"orig": "Prensa horizontal",
+"members": [
+"Prensa de piernas horizontal"
+]
+},
+{
+"keeper": "Extensión de cuello con arnés",
+"orig": "Extensión de cuello con arnés",
+"members": [
+"Extensión con arnés (cuello)"
+]
+},
+{
+"keeper": "Isometría de cuello con la mano",
+"orig": "Isometría de cuello con la mano",
+"members": [
+"Isometría de cuello",
+"Isométrico con la mano (cuello)"
+]
+},
+{
+"keeper": "Pullover en polea",
+"orig": "Pullover en polea",
+"members": [
+"Jalón con brazos rectos (pullover)"
+]
+},
+{
+"keeper": "Y-T-W en banco inclinado",
+"orig": "Y-T-W en banco inclinado",
+"members": [
+"Y-T-W-I en banco inclinado con mancuernas"
+]
+},
+{
+"keeper": "Y-T-W en prono",
+"orig": "Y-T-W en prono",
+"members": [
+"Y-T-W-I en el suelo boca abajo"
+]
+},
+{
+"keeper": "Lateral walk con banda",
+"orig": "Lateral walk con banda",
+"members": [
+"Paso lateral con banda en rodillas"
+]
+},
+{
+"keeper": "Gato Camello",
+"orig": "Gato Camello",
+"members": [
+"Gato-camello (movilidad torácica)"
+]
+},
+{
+"keeper": "Estiramiento de cadera 90/90",
+"orig": "Estiramiento caderas 90/90 (Hips 90/90 Stretch)",
+"members": [
+"90/90 con transiciones (movilidad de cadera)"
+]
+},
+{
+"keeper": "Dorsiflexión rodilla a la pared",
+"orig": "Dorsiflexión rodilla a la pared",
+"members": [
+"Rodilla a la pared (movilidad de tobillo)"
+]
+},
+{
+"keeper": "Tibial anterior en pared",
+"orig": "Tibial anterior en pared",
+"members": [
+"Elevación de tibial contra la pared"
+]
+},
+{
+"keeper": "A-skip",
+"orig": "A-skip",
+"members": [
+"A-skip (técnica de carrera)"
+]
+},
+{
+"keeper": "B-skip",
+"orig": "B-skip",
+"members": [
+"B-skip (técnica de carrera)"
+]
+},
+{
+"keeper": "Bounding",
+"orig": "Bounding",
+"members": [
+"Bounding alterno"
+]
+},
+{
+"keeper": "Lanzamiento de balón medicinal al pecho",
+"orig": "Lanzamiento de balón medicinal al pecho",
+"members": [
+"Lanzamiento de balón medicinal al pecho de pie"
+]
+},
+{
+"keeper": "Lanzamiento rotacional de balón medicinal",
+"orig": "Lanzamiento rotacional de balón medicinal",
+"members": [
+"Lanzamiento de balón medicinal rotacional de pie"
+]
+},
+{
+"keeper": "Lanzamiento de balón medicinal acostado",
+"orig": "Lanzamiento de balón medicinal acostado",
+"members": [
+"Lanzamiento de balón medicinal al pecho tumbado"
+]
+},
+{
+"keeper": "Peso muerto convencional",
+"orig": "Peso muerto convencional",
+"members": [
+"Peso muerto convencional con barra"
+]
+},
+{
+"keeper": "Peso muerto sumo",
+"orig": "Peso muerto sumo",
+"members": [
+"Peso muerto sumo con barra"
+]
+},
+{
+"keeper": "Buenos días",
+"orig": "Buenos días",
+"members": [
+"Buenos días con barra"
+]
+},
+{
+"keeper": "Curl en polea",
+"orig": "Curl en polea",
+"members": [
+"Curl de bíceps en polea baja"
+]
+},
+{
+"keeper": "Curl araña",
+"orig": "Curl araña",
+"members": [
+"Curl araña con barra Z"
+]
+},
+{
+"keeper": "Sliding leg curl",
+"orig": "Sliding leg curl",
+"members": [
+"Curl femoral con deslizadores"
+]
+},
+{
+"keeper": "Step-up al cajón",
+"orig": "Step-up al cajón",
+"members": [
+"Subida al cajón (step-up)"
+]
+},
+{
+"keeper": "Desaceleración con banda elástica",
+"orig": "Desaceleración con banda elástica",
+"members": [
+"Con banda elástica (desaceleración)"
+]
+},
+{
+"keeper": "Saltos laterales (skater)",
+"orig": "Saltos laterales (skater)",
+"members": [
+"Skater (salto lateral) continuo"
+]
+}
+]
