@@ -2183,3 +2183,5 @@ table .chip{white-space:nowrap}
   .hd14{display:none}.hd7{display:inline}
   .wtab th{font-size:12px}
 }
+.exf-pat{align-items:center;gap:12px;flex-wrap:wrap;margin:4px 0 10px}
+.exf-pat select{max-width:320px}
