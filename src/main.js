@@ -1463,11 +1463,12 @@ async function openFin() {
   const sets = workoutSets(f, a); const exs = (a.contenido || {}).ejercicios || [];
   if (!sets.length && a.tipo === "workout" && exs.length) { toast("Apunta al menos una serie"); return; }
   let d = {}; try { d = JSON.parse(localStorage.getItem(draftKey(id)) || "{}"); } catch { }
-  if (d.t0 && !d.tf) { d.tf = Date.now(); try { localStorage.setItem(draftKey(id), JSON.stringify(d)); } catch { } }
-  restStop(); const st = sesStats({ sets }); const dur = durAuto(d);
+  if (d.t0 && !d.tf) { d.tf = durFin(d); try { localStorage.setItem(draftKey(id), JSON.stringify(d)); } catch { } }
+  restStop(); const st = sesStats({ sets }); const dur = durFiable(d); const est = num((a.contenido || {}).dur_est);
+  const durV = d.dur != null && d.dur !== "" ? d.dur : dur != null ? dur : est != null ? est : "";
   sheet(`<h2>Entreno terminado</h2>
-  <div class="finst">${dur != null ? `<div><b>${esc(durTxt(dur))}</b><span>Duración</span></div>` : ""}<div><b>${st.series}</b><span>Series</span></div>${st.vol ? `<div><b>${esc(fmt(Math.round(st.vol)))} kg</b><span>Volumen</span></div>` : ""}</div>
-  <form id="f-fin"><div class="f"><label>¿Qué tan dura ha sido la sesión?</label>${rpePick("rpe", d.rpe)}</div>
+  <div class="finst"><div><b>${st.series}</b><span>Series</span></div>${st.vol ? `<div><b>${esc(fmt(Math.round(st.vol)))} kg</b><span>Volumen</span></div>` : ""}</div>
+  <form id="f-fin"><div class="f"><label for="fin-dur">¿Cuánto has entrenado? <span class="req-l">minutos</span></label><input id="fin-dur" name="dur" inputmode="numeric" maxlength="3" required value="${esc(durV)}" placeholder="Por ejemplo: 60"><span class="tiny muted">${dur != null ? "Calculado con tus series. Cámbialo si no es correcto." : "Pon el tiempo real de la sesión, sin contar descansos largos ni lo que hiciste después."}</span></div><div class="f"><label>¿Qué tan dura ha sido la sesión?</label>${rpePick("rpe", d.rpe)}</div>
   <div class="f"><label for="fin-com">Comentario para Adrián <span class="opt-l">opcional</span></label><textarea id="fin-com" name="com" rows="3" maxlength="2000" placeholder="Cómo te has sentido, molestias, algo que quieras contarme…">${esc(d.com || "")}</textarea></div>
   <button class="btn pri block">Guardar entreno</button><button type="button" class="btn ghost block" data-act="w-seguir">Seguir entrenando</button></form>`);
 }
@@ -1637,13 +1638,17 @@ const rpeMissing = (f, name) => { const r = f.querySelector(`input[name="${name}
 // Comentario por ejercicio (se guarda en workouts.notas_ej)
 const exNotaWrap = (ei, draft, html) => { const t = (draft[`${ei}-nota`] || {}).t || ""; return html.replace(/<\/div>\s*$/, `<details class="exnota"${t ? " open" : ""}><summary>${ICON.t_msg}<span>Comentario para Adrián</span></summary><textarea data-k="${ei}-nota" data-f="t" maxlength="500" rows="2" placeholder="Ej.: molestia en el hombro en la última serie, iba muy fácil…">${esc(t)}</textarea></details></div></details></div>`); };
 // Duración automática de la fuerza: desde la primera serie apuntada hasta guardar (o la última serie si se guarda mucho después)
-const durAuto = d => { if (!d || !d.t0) return null; const now = Date.now(), end = d.tf ? d.tf : d.tl && now - d.tl > 15 * 60000 ? d.tl + 3 * 60000 : now; const m = Math.round((end - d.t0) / 60000); return m >= 1 && m <= 300 ? m : null; };
+// Si entre la última serie y el final pasan más de 15 min (se fue y pulsó «Terminar» tarde), cuenta hasta la última serie + 3 min
+const durFin = d => { let end = d.tf || Date.now(); if (d.tl && end - d.tl > 15 * 60000) end = d.tl + 3 * 60000; return end; };
+const durAuto = d => { if (!d || !d.t0) return null; const m = Math.round((durFin(d) - d.t0) / 60000); return m >= 1 && m <= 300 ? m : null; };
+// La duración automática solo vale si es creíble y se ha registrado el mismo día; si no, se pide a mano
+const durFiable = d => { const m = durAuto(d); return m != null && m >= 10 && m <= 180 && iso(new Date(d.t0)) === today() ? m : null; };
 const durTxt = m => m == null ? "0 min" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`;
 const clockTxt = d => { if (!d || !d.t0) return "0:00"; const x = Math.max(0, Math.floor(((d.tf || Date.now()) - d.t0) / 1000)); const h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60), sg = x % 60; return h ? `${h}:${String(m).padStart(2, "0")}:${String(sg).padStart(2, "0")}` : `${m}:${String(sg).padStart(2, "0")}`; };
 function durTick() { const el = $("#w-dur"), f = $("#f-workout"); if (!el || !f) { clearInterval(S.durT); S.durT = 0; return; } let d = {}; try { d = JSON.parse(localStorage.getItem(draftKey(f.dataset.id)) || "{}"); } catch { } el.textContent = clockTxt(d); }
 function saveDraftFrom(el) {
   const f = el.closest("#f-workout"); if (!f) return; const id = f.dataset.id; let d = {}; try { d = JSON.parse(localStorage.getItem(draftKey(id)) || "{}"); } catch { }
-  if (el.dataset.k) { const o = d[el.dataset.k] || {}; o[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value; d[el.dataset.k] = o; if (el.dataset.f !== "t") { const n = Date.now(); if (!d.t0) { d.t0 = n; setTimeout(durTick, 0); } d.tl = n; } } else if (["rpe", "dur", "com"].includes(el.name)) d[el.name] = el.value;
+  if (el.dataset.k) { const o = d[el.dataset.k] || {}; const nv = el.type === "checkbox" ? el.checked : el.value; const cambia = o[el.dataset.f] !== nv; o[el.dataset.f] = nv; d[el.dataset.k] = o; if (el.dataset.f !== "t" && cambia) { /* el «change» al salir del campo no cuenta como actividad */ const n = Date.now(); if (!d.t0) { d.t0 = n; setTimeout(durTick, 0); } d.tl = n; } } else if (["rpe", "dur", "com"].includes(el.name)) d[el.name] = el.value;
   try { localStorage.setItem(draftKey(id), JSON.stringify(d)); } catch { }
 }
 // Vista del cliente para un ejercicio programado serie a serie: solo ve lo que se le pauta
@@ -1682,12 +1687,14 @@ async function saveWorkout(fin) {
   let dr = {}; try { dr = JSON.parse(localStorage.getItem(draftKey(id)) || "{}"); } catch { }
   const notas_ej = {}; f.querySelectorAll('textarea[data-f="t"]').forEach(t => { const ei = +t.dataset.k.split("-")[0], e = ((a.contenido || {}).ejercicios || [])[ei], v = t.value.trim(); if (e && v) notas_ej[e.nombre] = notas_ej[e.nombre] ? notas_ej[e.nombre] + " · " + v : v; });
   const rpe = num((fin.querySelector('input[name="rpe"]:checked') || {}).value), com = fin.com.value.trim();
+  const durM = Math.round(num(fin.dur && fin.dur.value)); if (!(durM >= 5 && durM <= 300)) { toast("Pon cuántos minutos has entrenado (entre 5 y 300)"); if (fin.dur) fin.dur.focus(); return; }
+  const fechaW = a.fecha && a.fecha < today() ? a.fecha : today(); // la del día programado (o hoy si lo adelanta)
   const b = fin.querySelector("button.pri"); b.disabled = true;
   const prev = await Promise.race([q(sb.from("workouts").select("sets").eq("client_id", S.me.cid).order("fecha", { ascending: false }).limit(300)), new Promise(ok => setTimeout(() => ok([]), 4000))]).catch(() => []);
   try {
-    await op({ t: "insert", table: "workouts", row: { client_id: S.me.cid, fecha: today(), dia: a.titulo, sets, rpe_sesion: rpe, duracion_min: durAuto(dr), comentario: com, notas_ej, assignment_id: id } });
+    await op({ t: "insert", table: "workouts", row: { client_id: S.me.cid, fecha: fechaW, dia: a.titulo, sets, rpe_sesion: rpe, duracion_min: durM, comentario: com, notas_ej, assignment_id: id } });
     await op({ t: "rpc", fn: "completar_asignacion", args: { p_id: id, p_hecho: true, p_respuesta: com } });
-    try { localStorage.removeItem(draftKey(id)); } catch { } clearInterval(S.durT); restStop(); sheet(""); const st = sesStats({ sets }); S.share = { titulo: a.titulo, dur: durAuto(dr), series: st.series, ej: st.ej, pr: prCount(sets, prev), vol: st.vol, rpe }; location.hash = "hoy"; setTimeout(openShareDone, 450);
+    try { localStorage.removeItem(draftKey(id)); } catch { } clearInterval(S.durT); restStop(); sheet(""); const st = sesStats({ sets }); S.share = { titulo: a.titulo, dur: durM, series: st.series, ej: st.ej, pr: prCount(sets, prev), vol: st.vol, rpe }; location.hash = "hoy"; setTimeout(openShareDone, 450);
   } catch (e) { toast(errMsg(e)); b.disabled = false; }
 }
 
