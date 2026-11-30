@@ -1466,9 +1466,12 @@ async function openFin() {
   if (d.t0 && !d.tf) { d.tf = durFin(d); try { localStorage.setItem(draftKey(id), JSON.stringify(d)); } catch { } }
   restStop(); const st = sesStats({ sets }); const dur = durFiable(d); const est = num((a.contenido || {}).dur_est);
   const durV = d.dur != null && d.dur !== "" ? d.dur : dur != null ? dur : est != null ? est : "";
+  // Día del entreno: si lo ha ido apuntando en directo, el día en que empezó (aunque guarde pasada la medianoche); si no, se lo pregunto
+  const fDef = dur != null ? iso(new Date(d.t0)) : a.fecha && a.fecha < today() ? a.fecha : today();
   sheet(`<h2>Entreno terminado</h2>
   <div class="finst"><div><b>${st.series}</b><span>Series</span></div>${st.vol ? `<div><b>${esc(fmt(Math.round(st.vol)))} kg</b><span>Volumen</span></div>` : ""}</div>
-  <form id="f-fin"><div class="f"><label for="fin-dur">¿Cuánto has entrenado? <span class="req-l">minutos</span></label><input id="fin-dur" name="dur" inputmode="numeric" maxlength="3" required value="${esc(durV)}" placeholder="Por ejemplo: 60"><span class="tiny muted">${dur != null ? "Calculado con tus series. Cámbialo si no es correcto." : "Pon el tiempo real de la sesión, sin contar descansos largos ni lo que hiciste después."}</span></div><div class="f"><label>¿Qué tan dura ha sido la sesión?</label>${rpePick("rpe", d.rpe)}</div>
+  <form id="f-fin"><div class="f"><label for="fin-dur">¿Cuánto has entrenado? <span class="req-l">minutos</span></label><input id="fin-dur" name="dur" inputmode="numeric" maxlength="3" required value="${esc(durV)}" placeholder="Por ejemplo: 60"><span class="tiny muted">${dur != null ? "Calculado con tus series. Cámbialo si no es correcto." : "Pon el tiempo real de la sesión, sin contar descansos largos ni lo que hiciste después."}</span></div>
+  ${dur != null ? `<input type="hidden" name="fecha" value="${esc(fDef)}">` : `<div class="f"><label for="fin-fecha">¿Qué día lo hiciste?</label><input id="fin-fecha" name="fecha" type="date" required value="${esc(fDef)}" max="${esc(today())}"></div>`}<div class="f"><label>¿Qué tan dura ha sido la sesión?</label>${rpePick("rpe", d.rpe)}</div>
   <div class="f"><label for="fin-com">Comentario para Adrián <span class="opt-l">opcional</span></label><textarea id="fin-com" name="com" rows="3" maxlength="2000" placeholder="Cómo te has sentido, molestias, algo que quieras contarme…">${esc(d.com || "")}</textarea></div>
   <button class="btn pri block">Guardar entreno</button><button type="button" class="btn ghost block" data-act="w-seguir">Seguir entrenando</button></form>`);
 }
@@ -1641,8 +1644,8 @@ const exNotaWrap = (ei, draft, html) => { const t = (draft[`${ei}-nota`] || {}).
 // Si entre la última serie y el final pasan más de 15 min (se fue y pulsó «Terminar» tarde), cuenta hasta la última serie + 3 min
 const durFin = d => { let end = d.tf || Date.now(); if (d.tl && end - d.tl > 15 * 60000) end = d.tl + 3 * 60000; return end; };
 const durAuto = d => { if (!d || !d.t0) return null; const m = Math.round((durFin(d) - d.t0) / 60000); return m >= 1 && m <= 300 ? m : null; };
-// La duración automática solo vale si es creíble y se ha registrado el mismo día; si no, se pide a mano
-const durFiable = d => { const m = durAuto(d); return m != null && m >= 10 && m <= 180 && iso(new Date(d.t0)) === today() ? m : null; };
+// La duración automática solo vale si es creíble (10–180 min); si no (lo apuntó todo al final, por ejemplo), se pide a mano junto con el día
+const durFiable = d => { const m = durAuto(d); return m != null && m >= 10 && m <= 180 ? m : null; };
 const durTxt = m => m == null ? "0 min" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`;
 const clockTxt = d => { if (!d || !d.t0) return "0:00"; const x = Math.max(0, Math.floor(((d.tf || Date.now()) - d.t0) / 1000)); const h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60), sg = x % 60; return h ? `${h}:${String(m).padStart(2, "0")}:${String(sg).padStart(2, "0")}` : `${m}:${String(sg).padStart(2, "0")}`; };
 function durTick() { const el = $("#w-dur"), f = $("#f-workout"); if (!el || !f) { clearInterval(S.durT); S.durT = 0; return; } let d = {}; try { d = JSON.parse(localStorage.getItem(draftKey(f.dataset.id)) || "{}"); } catch { } el.textContent = clockTxt(d); }
@@ -1688,7 +1691,7 @@ async function saveWorkout(fin) {
   const notas_ej = {}; f.querySelectorAll('textarea[data-f="t"]').forEach(t => { const ei = +t.dataset.k.split("-")[0], e = ((a.contenido || {}).ejercicios || [])[ei], v = t.value.trim(); if (e && v) notas_ej[e.nombre] = notas_ej[e.nombre] ? notas_ej[e.nombre] + " · " + v : v; });
   const rpe = num((fin.querySelector('input[name="rpe"]:checked') || {}).value), com = fin.com.value.trim();
   const durM = Math.round(num(fin.dur && fin.dur.value)); if (!(durM >= 5 && durM <= 300)) { toast("Pon cuántos minutos has entrenado (entre 5 y 300)"); if (fin.dur) fin.dur.focus(); return; }
-  const fechaW = a.fecha && a.fecha < today() ? a.fecha : today(); // la del día programado (o hoy si lo adelanta)
+  const fv = fin.fecha && fin.fecha.value; const fechaW = /^\d{4}-\d{2}-\d{2}$/.test(fv || "") && fv <= today() ? fv : (a.fecha && a.fecha < today() ? a.fecha : today()); // el día en que entrenó de verdad
   const b = fin.querySelector("button.pri"); b.disabled = true;
   const prev = await Promise.race([q(sb.from("workouts").select("sets").eq("client_id", S.me.cid).order("fecha", { ascending: false }).limit(300)), new Promise(ok => setTimeout(() => ok([]), 4000))]).catch(() => []);
   try {
