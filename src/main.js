@@ -886,18 +886,21 @@ async function opHoy() {
 async function openOpinion(id) {
   const e = (await q(sb.from("encuestas").select("*").eq("id", id).limit(1)))[0]; if (!e) { toast("Esta opinión ya está cerrada"); route(); return; }
   const cie = e.tipo === "cierre";
-  const leg = p => `${p.importante ? `<span class="opbadge">Muy importante</span>` : ""}${esc(p.p)}`;
-  const ayu = p => p.ayuda ? `<p class="tiny muted opay">${esc(p.ayuda)}</p>` : "";
-  const campo = (p, i) => { const n = "op_" + i; const imp = p.importante ? " opimp" : "";
-    if (p.tipo === "nps") return `<fieldset class="opf"><legend>${esc(p.p)}</legend><div class="opnps" role="radiogroup">${Array.from({ length: 11 }, (_, k) => `<label><input type="radio" name="${n}" value="${k}"><span>${k}</span></label>`).join("")}</div><div class="opnl tiny muted"><span>Nada</span><span>Muchísimo</span></div></fieldset>`;
-    if (p.tipo === "escala5") return `<fieldset class="opf"><legend>${esc(p.p)}</legend><div class="opnps op5" role="radiogroup">${[1, 2, 3, 4, 5].map(k => `<label><input type="radio" name="${n}" value="${k}"><span>${k}</span></label>`).join("")}</div><div class="opnl tiny muted"><span>${esc(p.min || "Muy mal")}</span><span>${esc(p.max || "Genial")}</span></div></fieldset>`;
-    if (p.tipo === "multi") return `<fieldset class="opf${imp}"><legend>${leg(p)}</legend>${ayu(p)}<div class="opchips">${(p.opciones || []).map(o => `<label class="opchip"><input type="checkbox" name="${n}" value="${esc(o)}" data-multi="${esc(p.id)}"><span>${esc(o)}</span></label>`).join("")}${p.otros ? `<label class="opchip"><input type="checkbox" name="${n}" value="__otros" data-multi="${esc(p.id)}"><span>Otros</span></label>` : ""}</div>${p.otros ? `<input name="${n}_otros" class="opotros" maxlength="200" placeholder="Cuéntame cuáles" hidden>` : ""}</fieldset>`;
-    if (p.tipo === "uno") return `<fieldset class="opf${imp}" data-uno="${esc(p.de || "")}" data-n="${n}"><legend>${leg(p)}</legend>${ayu(p)}<div class="opperm opuno"><p class="tiny muted" style="margin:0">Marca primero tus objetivos de arriba.</p></div></fieldset>`;
-    if (p.tipo === "palabra") return `<div class="f opf"><label for="${n}">${esc(p.p)}</label><input id="${n}" name="${n}" maxlength="40" autocomplete="off" placeholder="Por ejemplo: constancia 💪"></div>`;
-    return `<div class="f opf${imp}"><label for="${n}">${leg(p)}</label>${ayu(p)}<textarea id="${n}" name="${n}" maxlength="1500" rows="${p.importante ? 5 : 3}" placeholder="${esc(p.ph || "Escríbelo como se lo contarías a un amigo")}"></textarea></div>`; };
-  sheet(`<h2>${esc(e.titulo || "Tu opinión")}</h2><p class="small muted" style="margin:-4px 0 0">${cie ? "Con esto preparo tu siguiente bloque. Las marcadas como muy importantes y la última son obligatorias. El resto, responde lo que quieras." : "Un minuto y me ayudas un montón a seguir mejorando. Responde lo que quieras, nada es obligatorio salvo la última."}</p>
-  <form id="f-op" data-id="${esc(e.id)}" style="display:flex;flex-direction:column;gap:14px">${(e.preguntas || []).map(campo).join("")}
-  <fieldset class="opf"><legend>¿Puedo compartir tu opinión en mi Instagram?</legend><div class="opperm">${Object.entries(OP_PERM).map(([k, l]) => `<label><input type="radio" name="permiso" value="${k}" required><span>${l}</span></label>`).join("")}</div></fieldset>
+  const P = e.preguntas || []; const tot = P.length + 1;
+  // Cada pregunta en su tarjeta: número, etiqueta si es muy importante, título, ayuda y respuesta
+  const oqs = (i, p, body, extra = "") => `<section class="oq${p.importante ? " imp" : ""}" role="group" aria-labelledby="oqt${i}" ${extra}><div class="oqh"><span class="oqn">${i + 1} de ${tot}</span>${p.importante ? `<span class="oqtag">Muy importante</span>` : p.req ? `<span class="oqtag req">Obligatoria</span>` : ""}</div><h3 class="oqt" id="oqt${i}">${esc(p.p)}</h3>${p.ayuda ? `<p class="oqa">${esc(p.ayuda)}</p>` : ""}${body}</section>`;
+  const opt = (type, n, v, label, data = "") => `<label class="oqo"><input type="${type}" name="${n}" value="${esc(v)}" ${data}><i aria-hidden="true"></i><span>${esc(label)}</span></label>`;
+  const escala = (n, k0, k1, a, b) => `<div class="oqsc${k1 - k0 > 5 ? " s11" : ""}" role="radiogroup">${Array.from({ length: k1 - k0 + 1 }, (_, j) => `<label><input type="radio" name="${n}" value="${k0 + j}"><span>${k0 + j}</span></label>`).join("")}</div><div class="oqsl"><span>${esc(a)}</span><span>${esc(b)}</span></div>`;
+  const campo = (p, i) => { const n = "op_" + i;
+    if (p.tipo === "nps") return oqs(i, p, escala(n, 0, 10, "Nada", "Muchísimo"));
+    if (p.tipo === "escala5") return oqs(i, p, escala(n, 1, 5, p.min || "Muy mal", p.max || "Genial"));
+    if (p.tipo === "multi") return oqs(i, p, `<div class="oqg">${(p.opciones || []).map(o => opt("checkbox", n, o, o, `data-multi="${esc(p.id)}"`)).join("")}${p.otros ? opt("checkbox", n, "__otros", "Otros", `data-multi="${esc(p.id)}"`) : ""}</div>${p.otros ? `<input name="${n}_otros" class="oqot" maxlength="200" placeholder="Cuéntame cuáles" aria-label="Otros objetivos" hidden>` : ""}`);
+    if (p.tipo === "uno") return oqs(i, p, `<div class="oql opuno"><p class="oqe">Marca primero tus objetivos de arriba.</p></div>`, `data-uno="${esc(p.de || "")}" data-n="${n}"`);
+    if (p.tipo === "palabra") return oqs(i, p, `<input name="${n}" maxlength="40" autocomplete="off" placeholder="Por ejemplo: constancia 💪" aria-labelledby="oqt${i}">`);
+    return oqs(i, p, `<textarea name="${n}" maxlength="1500" rows="${p.importante ? 4 : 2}" placeholder="${esc(p.ph || "Escríbelo como se lo contarías a un amigo")}" aria-labelledby="oqt${i}"></textarea>`); };
+  const permiso = oqs(P.length, { p: "¿Puedo compartir tu opinión en mi Instagram?", req: true }, `<div class="oql">${Object.entries(OP_PERM).map(([k, l]) => opt("radio", "permiso", k, l, "required")).join("")}</div>`);
+  sheet(`<h2>${esc(e.titulo || "Tu opinión")}</h2><p class="small muted" style="margin:-4px 0 0">${cie ? "Con esto preparo tu siguiente bloque. Son unos 3 minutos. Las preguntas marcadas son obligatorias y el resto respóndelas si te apetece." : "Un minuto y me ayudas un montón a seguir mejorando. Responde lo que quieras, nada es obligatorio salvo la última."}</p>
+  <form id="f-op" class="oqf" data-id="${esc(e.id)}">${P.map(campo).join("")}${permiso}
   <button class="btn pri block">Enviar</button><button type="button" class="btn ghost block" data-act="close">Ahora no</button></form>`);
   S.opE = e;
 }
@@ -906,9 +909,9 @@ function opSync(f) {
   const e = S.opE; if (!f || !e) return;
   (e.preguntas || []).forEach((p, i) => { if (p.tipo !== "multi") return; const ot = f.elements["op_" + i + "_otros"];
     if (ot) { ot.hidden = !f.querySelector(`input[name="op_${i}"][value="__otros"]:checked`); }
-    f.querySelectorAll(`[data-uno="${p.id}"]`).forEach(fs => { const box = fs.querySelector(".opuno"); const n = fs.dataset.n; const prev = (f.querySelector(`input[name="${n}"]:checked`) || {}).value;
+    f.querySelectorAll(`[data-uno="${p.id}"]`).forEach(fs => { const box = fs.querySelector(".opuno"); const n = fs.dataset.n; const prev = fs.dataset.picked;
       const vals = [...f.querySelectorAll(`input[name="op_${i}"]:checked`)].map(x => x.value === "__otros" ? (ot && ot.value.trim() ? ot.value.trim() : "Otros") : x.value);
-      box.innerHTML = vals.length ? vals.map(v => `<label><input type="radio" name="${n}" value="${esc(v)}" ${v === prev || vals.length === 1 ? "checked" : ""}><span>${esc(v)}</span></label>`).join("") : `<p class="tiny muted" style="margin:0">Marca primero tus objetivos de arriba.</p>`; }); });
+      box.innerHTML = vals.length ? vals.map(v => `<label class="oqo"><input type="radio" name="${n}" value="${esc(v)}" ${vals.length === 1 || v === prev ? "checked" : ""}><i aria-hidden="true"></i><span>${esc(v)}</span></label>`).join("") : `<p class="oqe">Marca primero tus objetivos de arriba.</p>`; }); });
 }
 async function saveOpinion(f) {
   const e = (await q(sb.from("encuestas").select("id,preguntas").eq("id", f.dataset.id).limit(1)))[0]; if (!e) { toast("Esta opinión ya está cerrada"); sheet(""); route(); return; }
@@ -918,7 +921,7 @@ async function saveOpinion(f) {
     else if (p.tipo === "uno" || p.tipo === "nps" || p.tipo === "escala5") { const el = f.querySelector(`input[name="${nm}"]:checked`); v = el ? el.value : ""; if (v !== "" && p.tipo !== "uno") v = +v; }
     else { const el = f.elements[nm]; v = el ? String(el.value || "").trim() : ""; }
     if (v !== "") resp[p.id] = v; else if (p.obligatoria && !falta) falta = p; });
-  if (falta) { toast("Te falta: " + falta.p); const el = f.querySelector(`[name^="op_${e.preguntas.indexOf(falta)}"]`); if (el) el.closest(".opf").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  if (falta) { toast("Te falta: " + falta.p); const el = f.querySelector(`[name^="op_${e.preguntas.indexOf(falta)}"]`); if (el) el.closest(".oq").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   if (!Object.keys(resp).length) { toast("Responde al menos una pregunta"); return; }
   const b = f.querySelector("button.pri"); b.disabled = true;
   try { await q(sb.from("encuesta_respuestas").insert({ encuesta_id: e.id, client_id: S.me.cid, respuestas: resp, permiso: f.permiso.value || "no" })); sheet(""); toast("¡Gracias! Me ayuda muchísimo 🙏"); route(); }
@@ -5094,7 +5097,8 @@ document.addEventListener("change", ev => {
   if (el.dataset && /^ra-/.test(el.dataset.actChange || "")) raAction(el.dataset.actChange, el);
   if (el.dataset && el.dataset.actChange === "copsem-prev") copsemPrev();
   if (el.dataset && el.dataset.actChange === "copsem-modo") { const b = el.form.querySelector(".copcl"); if (b) b.hidden = el.value !== "otros"; }
-  if (el.dataset && el.dataset.multi) opSync(el.form);
+  if (el.dataset && el.dataset.multi || /^op_\d+_otros$/.test(el.name || "")) opSync(el.form);
+  if (el.closest && el.closest("[data-uno]") && el.type === "radio") el.closest("[data-uno]").dataset.picked = el.value;
   if (el.dataset && el.dataset.actChange === "post-todos") { const b = el.form.querySelector(".post-para"); if (b) b.hidden = el.checked; }
   if (el.dataset && el.dataset.actChange === "test-name") { const t = (S.coach.tests || []).filter(x => tKey(x.nombre) === tKey(el.value)).pop(); if (t) { const f = el.form; f.categoria.value = t.categoria || f.categoria.value; f.unidad.value = t.unidad || ""; f.menos.checked = !!t.mejor_es_menos; f.nombre.value = t.nombre; } }
   if (el.form && el.form.id === "f-com") { const d = comRead(el.form); comSaveDraft(d); el.closest(".cq") && el.closest(".cq").classList.remove("err");

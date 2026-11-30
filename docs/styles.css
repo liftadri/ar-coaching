@@ -2197,3 +2197,35 @@ table .chip{white-space:nowrap}
 .cierc{display:flex;flex-direction:column;gap:10px}.cierimp{border:1.5px solid var(--accent);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:10px;background:var(--accent-soft)}
 .cierc .opa .chip{margin:2px 2px 0 0}
 .opimp>legend{float:left;width:100%}.opimp>legend+*{clear:both}
+/* Cierre de bloque: cada pregunta en su tarjeta */
+.oqf{display:flex;flex-direction:column;gap:12px;margin-top:4px}
+.oq{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 14px 16px;display:flex;flex-direction:column;gap:10px}
+.oq.imp{border-color:color-mix(in srgb,var(--accent) 40%,var(--line));box-shadow:inset 3px 0 0 var(--accent)}
+.oqh{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:22px}
+.oqn{font-size:12px;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
+.oqtag{font-size:11.5px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:3px 9px}
+.oqtag.req{color:var(--muted);background:var(--surface-2)}
+.oqt{margin:0;font-size:16.5px;line-height:1.3;font-weight:700;letter-spacing:-.01em}
+.oqa{margin:-4px 0 0;font-size:13.5px;color:var(--muted);line-height:1.45}
+.oq textarea{min-height:0;font-size:15px;line-height:1.45}
+.oqg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.oql{display:flex;flex-direction:column;gap:8px}
+.oqo{position:relative;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);font-size:14px;line-height:1.25;cursor:pointer;min-height:50px;transition:background .15s,border-color .15s}
+.oqo input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+.oqo i{flex:none;width:20px;height:20px;border-radius:6px;border:1.5px solid color-mix(in srgb,var(--ink) 28%,transparent);background:var(--surface);display:grid;place-items:center;transition:background .15s,border-color .15s}
+.oqo input[type=radio]+i{border-radius:50%}
+.oqo:has(input:checked){border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.oqo input:checked+i{background:var(--accent);border-color:var(--accent)}
+.oqo input:checked+i::after{content:"";width:9px;height:5px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.oqo input[type=radio]:checked+i::after{width:8px;height:8px;border:0;border-radius:50%;background:#fff;transform:none}
+.oqo input:focus-visible+i{outline:2px solid var(--accent);outline-offset:2px}
+.oqe{margin:0;font-size:13.5px;color:var(--muted);padding:12px;border:1px dashed var(--line);border-radius:12px;text-align:center}
+.oqsc{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.oqsc.s11{grid-template-columns:repeat(11,1fr);gap:3px}
+.oqsc label{position:relative}.oqsc input{position:absolute;opacity:0;inset:0}
+.oqsc span{display:grid;place-items:center;height:46px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer}
+.oqsc.s11 span{height:40px;font-size:14px;border-radius:8px}
+.oqsc input:checked+span{background:var(--accent);border-color:var(--accent);color:#fff}
+.oqsc input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.oqsl{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-top:-4px}
+.sheet form.oqf>button.btn.pri.block{position:static;margin-top:4px}
+.oqg .oqo{align-items:center}
