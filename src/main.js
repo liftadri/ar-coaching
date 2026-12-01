@@ -3406,7 +3406,7 @@ async function saveNewClient(f) {
 /* ================= Ficha del cliente en 5 contextos (rediseño 1/12/2026) =================
    Hoy · Programación (Semana · Mes · Readaptación) · Progreso · Nutrición · Ficha. Ver claude/REDISENO_FICHA_CLIENTE.md */
 const CTX = [["hoy", "Hoy"], ["prog", "Programación"], ["progreso", "Progreso"], ["nutri", "Nutrición"], ["ficha", "Ficha"]];
-const CTX_SUB = { prog: [["semana", "Semana"], ["mes", "Mes"], ["readapt", "Readaptación"]], progreso: [["evo", "Evolución"], ["informes", "Revisiones"], ["cierres", "Cierres de bloque"]], ficha: [["info", "Información"], ["inicial", "Cuestionario inicial"], ["cuenta", "Cuenta"]] };
+const CTX_SUB = { prog: [["semana", "Semana"], ["mes", "Mes"], ["readapt", "Readaptación"]], progreso: [["evo", "Evolución"], ["informes", "Revisiones"], ["cierres", "Cierres"]], ficha: [["info", "Información"], ["inicial", "Cuestionario"], ["cuenta", "Cuenta"]] };
 // Nombres de apartado antiguos → contexto y sub-apartado nuevos (enlaces de avisos, Inicio, etc.)
 const CTX_OLD = { seg: ["hoy"], plan: ["prog", "mes"], evo: ["progreso", "evo"], informes: ["progreso", "informes"], cierres: ["progreso", "cierres"], readapt: ["prog", "readapt"], info: ["ficha", "info"], inicial: ["ficha", "inicial"], cuenta: ["ficha", "cuenta"], nutri: ["nutri"], semana: ["prog", "semana"], mes: ["prog", "mes"] };
 function ctxNorm() { const t = S.coach.tab || "hoy"; const m = CTX_OLD[t]; S.coach.csub = S.coach.csub || {}; if (m) { S.coach.tab = m[0]; if (m[1]) S.coach.csub[m[0]] = m[1]; } if (!CTX.some(c => c[0] === S.coach.tab)) S.coach.tab = "hoy"; return S.coach.tab; }
@@ -3418,7 +3418,7 @@ function cxHead(c, pl) {
   const t = today(), b = mesoActual(pl, t), ws = (b && b.semanas) || [], cur = ws.findIndex(w => w.inicio <= t && t <= w.fin);
   const perfil = (c.ficha || {}).perfil && PERFILES[c.ficha.perfil] ? PERFILES[c.ficha.perfil] : "";
   const sal = ((c.ficha || {}).salud || []).filter(s => String(s).startsWith("!")).length;
-  const meso = b ? `<div class="cxm"><div class="cxmr"><span>${esc(b.nombre || "Mesociclo")}</span><b>${cur >= 0 ? `Semana ${cur + 1} de ${ws.length}` : ws.length && ws[0].inicio > t ? "Empieza el " + esc(fdate(ws[0].inicio, { day: "numeric", month: "short" })) : "Terminado"}</b></div><div class="cxmw">${ws.map((w, i) => `<i class="${i < cur ? "d" : i === cur ? "n" : ""}"></i>`).join("")}</div></div>` : "";
+  const meso = b ? `<div class="cxm"><div class="cxmr"><span>${esc(b.nombre || "Mesociclo")}</span><b>${cur >= 0 ? `Semana ${cur + 1} de ${ws.length}` : ws.length && ws[0].inicio > t ? "Empieza el " + esc(fdate(ws[0].inicio, { day: "numeric", month: "short" })) : "Terminado"}</b></div><div class="cxmw">${ws.map((w, i) => `<button data-act="wk-go" data-w="${monday(w.inicio)}" class="${i < cur ? "d" : i === cur ? "n" : ""}" aria-label="Ver la semana ${i + 1}"></button>`).join("")}</div></div>` : "";
   return `<div class="cxh">${avatar(c.nombre, "lg", c.id)}<div class="grow"><h1>${esc(c.nombre)}</h1><p>${[perfil, c.estado !== "activo" ? cap(c.estado) : "", c.user_id ? "" : "Sin cuenta todavía"].filter(Boolean).map(esc).join(" · ") || "Activo"}${sal ? ` · <span class="cxsal">✚ ${sal} alerta${sal > 1 ? "s" : ""} de salud</span>` : ""}</p></div></div>${meso}`;
 }
 
@@ -3454,9 +3454,10 @@ async function cxHoy(c, pl) {
   const DN = ["L", "M", "X", "J", "V", "S", "D"];
   const vis = as.filter(x => x.visible && x.tipo !== "nota"); const hasta = vis.filter(x => x.fecha <= t), hechas = hasta.filter(x => x.hecho).length;
   const sel = S.coach.hday && S.coach.hday >= mon && S.coach.hday <= addDays(mon, 6) ? S.coach.hday : t;
-  const dayState = day => { const xs = vis.filter(x => x.fecha === day); const w = xs.find(x => x.tipo === "workout") || xs[0]; const libre = wo.some(x => x.fecha === day && !x.assignment_id);
-    if (!xs.length) return libre ? "ok" : ""; if (xs.every(x => x.hecho)) return w.tipo === "workout" ? "ok" : "ok2"; if (day < t) return "no"; return w.tipo === "workout" ? "pl" : "pl2"; };
-  const tira = DN.map((n, k) => { const day = addDays(mon, k); return `<button class="cxd ${dayState(day)}${day === sel ? " sel" : ""}${day === t ? " hoy" : ""}" data-act="hday" data-d="${day}"><i></i><span>${n}</span></button>`; }).join("");
+  const short = x => { const w = String(x || "").split(/[·\-–(]/)[0].trim(); return w.length > 9 ? w.split(" ")[0] : w; };
+  const tira = DN.map((n, k) => { const day = addDays(mon, k); const xs = vis.filter(x => x.fecha === day); const w = xs.find(x => x.tipo === "workout") || xs[0]; const libre = wo.find(x => x.fecha === day && !x.assignment_id);
+    const done = (xs.length && xs.every(x => x.hecho)) || (!xs.length && libre); const miss = xs.length && !done && day < t;
+    return `<button class="cxw${done ? " f" : ""}${miss ? " mis" : ""}${!xs.length && !libre ? " rest" : ""}${day === sel ? " sel" : ""}${day === t ? " hoy" : ""}" data-act="hday" data-d="${day}"><span class="d">${n}${done ? `<i class="okd">✓</i>` : ""}</span><span class="n">${+day.slice(8)}</span><span class="t">${miss ? "No lo hizo" : w ? esc(short(w.titulo)) : libre ? "Libre" : "—"}</span></button>`; }).join("");
   const detalle = day => { const xs = vis.filter(x => x.fecha === day); const w = wo.filter(x => x.fecha === day);
     if (!xs.length && !w.length) return `<div class="cxdd"><p class="small muted" style="margin:0">${esc(cap(fdate(day, { weekday: "long", day: "numeric" })))} · nada programado.</p></div>`;
     return xs.map(x => { const r = w.find(y => y.assignment_id === x.id); const st = r ? sesStats(r) : null;
@@ -3470,15 +3471,15 @@ async function cxHoy(c, pl) {
   const l7 = Object.entries(load).filter(([d]) => d >= d7).reduce((s, [, v]) => s + v, 0);
   const k = (l, v, sub, cls = "") => `<div class="cxk"><span>${l}</span><b>${v}</b><em class="${cls}">${sub}</em></div>`;
   const semana = `<section class="card cxc"><div class="cxch"><span class="cxi acc">${ICON.cal}</span><h3>Esta semana</h3><span class="cxs">${hasta.length ? `${hechas} de ${hasta.length} hechas` : "nada aún"}</span></div>
-    <div class="cxdays">${tira}</div><div class="cxdlg"><span><i class="ok"></i>hecho</span><span><i class="pl"></i>pendiente</span><span><i class="no"></i>sin hacer</span><span><i class="pl2"></i>cardio u otra tarea</span></div><div id="cx-dd">${detalle(sel)}</div>
-    <div class="cxks">${k("Bienestar 7 días", wi != null ? fmt(wi, 1) + "<small>/5</small>" : "—", w7.length ? `${w7.length} de 7 cuestionarios` : "sin cuestionarios", wi == null ? "" : wi >= 3.5 ? "ok-t" : wi < 2.5 ? "bad-t" : "")}${k("Peso medio", pA != null ? fmt(pA, 1) + " kg" : "—", pA != null && pB != null ? `${pA - pB >= 0 ? "+" : ""}${fmt(pA - pB, 1)} kg vs. semana anterior` : "última semana")}${k("Carga 7 días", l7 ? fmt(l7, 0) : "—", "dureza × minutos")}${k("Último entreno", ult ? esc(cap(relDay(ult.fecha))) : "—", ult ? esc(ult.dia || "Entreno") : "sin registros")}</div></section>`;
+    <div class="cxws cxhw">${tira}</div><div id="cx-dd">${detalle(sel)}</div>
+    <div class="cxks">${k("Bienestar 7 días", wi != null ? fmt(wi, 1) + "<small>/5</small>" : "—", w7.length ? `${w7.length} de 7 cuestionarios` : "sin cuestionarios", wi == null ? "" : wi >= 3.5 ? "ok-t" : wi < 2.5 ? "bad-t" : "")}${k("Peso medio", pA != null ? fmt(pA, 1) + " kg" : "—", pA != null && pB != null ? `${pA - pB >= 0 ? "+" : ""}${fmt(pA - pB, 1)} kg en 7 días` : "última semana")}${k("Carga 7 días", l7 ? fmt(l7, 0) : "—", "dureza × minutos")}${k("Último entreno", ult ? esc(cap(relDay(ult.fecha))) : "—", ult ? esc(ult.dia || "Entreno") : "sin registros")}</div></section>`;
   S.coach.hdet = Object.fromEntries(DN.map((_, i) => { const day = addDays(mon, i); return [day, detalle(day)]; }));
   // Plegados
   const r = rp[0]; const msgs = [...(r && r.respuesta ? [{ f: (r.respondido_en || r.fecha).slice(0, 10), t: "Su revisión semanal", x: r.respuesta }] : []), ...resp.map(x => ({ f: x.fecha, t: x.titulo, x: x.respuesta }))].sort((a, b) => b.f.localeCompare(a.f)).slice(0, 6);
   const pleg = (id, ico, cls, tit, sum, body) => `<details class="card cxc cxp" data-pl="${id}"${(S.coach.plo || {})[id] ? " open" : ""}><summary class="cxch"><span class="cxi ${cls}">${ico}</span><h3>${tit}</h3><span class="cxs">${sum}</span><span class="wxchev" aria-hidden="true"></span></summary>${body}</details>`;
   return avisos + semana
     + pleg("msg", ICON.t_msg, "blue", "Sus mensajes", msgs.length ? `${msgs.length} reciente${msgs.length > 1 ? "s" : ""}` : "ninguno", msgs.length ? `<div class="cxmsgs">${msgs.map(m => `<div><span class="tiny muted">${esc(cap(relDay(m.f)))} · ${esc(m.t)}</span><p>${esc(m.x)}</p></div>`).join("")}</div>` : `<p class="small muted" style="margin:0 16px 14px">No ha escrito nada en las últimas 2 semanas.</p>`)
-    + `<button class="card cxc cxrow" data-act="ctab" data-t="progreso" data-s="evo"><span class="cxi ok">${ICON.evo}</span><h3>Recuperación y carga</h3><span class="cxs">ver en Progreso</span><span class="chev">›</span></button>`;
+    + `<button class="card cxc cxrow" data-act="ctab" data-t="progreso" data-s="evo"><span class="cxi ok">${ICON.evo}</span><h3>Recuperación y carga</h3><span class="chev">›</span></button>`;
 }
 
 /* ---- Programación › Semana ---- */
@@ -3528,7 +3529,7 @@ async function cxSemana(c, pl) {
   const mx = Math.max(1, ...DN.map((_, k) => nSer(addDays(wk, k))));
   const short = s => { const w = String(s || "").split(/[·\-–(]/)[0].trim(); return w.length > 9 ? w.split(" ")[0] : w; };
   const tira = DN.map((n, k) => { const day = addDays(wk, k); const xs = vis.filter(x => x.fecha === day); const w = xs.find(x => x.tipo === "workout") || xs[0]; const done = xs.length && xs.every(x => x.hecho);
-    return `<button class="cxw${day === sel ? " sel" : ""}${!xs.length ? " rest" : ""}${w && w.tipo !== "workout" ? " oth" : ""}" data-act="wday" data-d="${day}"><span class="d">${n}${done ? `<i class="okd">✓</i>` : ""}</span><span class="n">${+day.slice(8)}</span><span class="t">${w ? esc(short(w.titulo)) : "—"}</span><span class="bar"><i style="width:${Math.round(100 * nSer(day) / mx)}%"></i></span></button>`; }).join("");
+    return `<button class="cxw${done ? " f" : ""}${day === sel ? " sel" : ""}${day === t ? " hoy" : ""}${!xs.length ? " rest" : ""}${w && w.tipo !== "workout" ? " oth" : ""}" data-act="wday" data-d="${day}"><span class="d">${n}${done ? `<i class="okd">✓</i>` : ""}</span><span class="n">${+day.slice(8)}</span><span class="t">${w ? esc(short(w.titulo)) : "—"}</span><span class="bar"><i style="width:${Math.round(100 * nSer(day) / mx)}%"></i></span></button>`; }).join("");
   // Resumen de la semana (plegado)
   const wos = vis.filter(x => x.tipo === "workout"); const exAll = wos.flatMap(x => ((x.contenido || {}).ejercicios || []).map((e, i, arr) => ({ e, i, arr, x })));
   const tot = exAll.reduce((s, o) => s + exN(o.e), 0); const prevTot = prevA.reduce((s, x) => s + ((x.contenido || {}).ejercicios || []).reduce((a, e) => a + exN(e), 0), 0);
@@ -3537,9 +3538,9 @@ async function cxSemana(c, pl) {
   const avisos = exAll.reduce((s, o) => s + exAvisos(o.e, o.i, o.arr).length, 0);
   const gr = {}, grP = {}; exAll.forEach(o => { const g = grupoDe(o.e.nombre); gr[g] = (gr[g] || 0) + exN(o.e); }); prevA.forEach(x => ((x.contenido || {}).ejercicios || []).forEach(e => { const g = grupoDe(e.nombre); grP[g] = (grP[g] || 0) + exN(e); }));
   const grs = Object.entries(gr).filter(([g]) => g !== "Otros").sort((a, b) => b[1] - a[1]).slice(0, 8); const gmx = Math.max(20, ...grs.map(g => g[1]), ...Object.values(grP));
-  const vPct = prevTot ? Math.round(100 * (tot - prevTot) / prevTot) : null;
+  const vPct = prevTot && tot ? Math.round(100 * (tot - prevTot) / prevTot) : null;
   const fitt = [["F", `${wos.length} ${wos.length === 1 ? "sesión" : "sesiones"}`, "de fuerza"], ["I", effs.length ? effs.slice(0, 2).join(" · ") + (effs.length > 2 ? "…" : "") : "—", "esfuerzo"], ["T", dur.length ? `≈ ${Math.round(avg(dur))} min` : "—", "por sesión"], ["T", `${new Set(exAll.map(o => tKey(o.e.nombre))).size} ejercicios`, "distintos"], ["V", `${tot} series`, vPct == null ? "esta semana" : `${vPct >= 0 ? "+" : ""}${vPct} % vs. anterior`], ["O", exAll.some(o => /test/i.test(`${o.e.nombre} ${o.e.bloque || ""}`)) ? (exAll.some(o => exAvisos(o.e, o.i, o.arr).some(a => /test/.test(a))) ? "Revisar tests" : "Tests primero") : "Sin tests", "orden"]];
-  const resumen = `<details class="card cxc cxp" data-pl="wres"${(S.coach.plo || {}).wres ? " open" : ""}><summary class="cxch"><span class="cxi dark">${ICON.evo}</span><div class="grow"><h3>Resumen de la semana</h3><span class="cxs" style="margin:0">${wos.length} ${wos.length === 1 ? "sesión" : "sesiones"} · ${tot} series${effs.length ? " · " + esc(effs.slice(0, 2).join(" / ")) : ""}${vPct != null ? ` · volumen ${vPct >= 0 ? "+" : ""}${vPct} %` : ""}</span></div>${avisos ? `<span class="chip warn">${avisos} aviso${avisos > 1 ? "s" : ""}</span>` : ""}<span class="wxchev" aria-hidden="true"></span></summary>
+  const resumen = `<details class="card cxc cxp" data-pl="wres"${(S.coach.plo || {}).wres ? " open" : ""}><summary class="cxch"><span class="cxi dark">${ICON.evo}</span><div class="grow"><h3>Resumen de la semana</h3><span class="cxs" style="margin:0">${wos.length} ${wos.length === 1 ? "sesión" : "sesiones"} · ${tot} series${vPct != null ? ` · ${vPct >= 0 ? "+" : ""}${vPct} %` : ""}</span></div>${avisos ? `<span class="chip warn">${avisos} aviso${avisos > 1 ? "s" : ""}</span>` : ""}<span class="wxchev" aria-hidden="true"></span></summary>
     <div class="cxfitt">${fitt.map(([l, v, s]) => `<div><span>${l}</span><b>${esc(v)}</b><em>${esc(s)}</em></div>`).join("")}</div>
     ${grs.length ? `<p class="cxst">Series por grupo · franja verde de 10 a 20 · marca gris, semana anterior</p><div class="cxvol">${grs.map(([g, v]) => `<div class="cxvr"><span>${esc(g)}</span><div class="bx"><div class="zone" style="left:${100 * 10 / gmx}%;width:${100 * 10 / gmx}%"></div><div class="fill" style="width:${Math.min(100, 100 * v / gmx)}%"></div>${grP[g] ? `<div class="prev" style="left:${Math.min(100, 100 * grP[g] / gmx)}%"></div>` : ""}</div><b>${v}</b></div>`).join("")}</div>` : ""}</details>`;
   // Sesiones del día elegido
@@ -3557,7 +3558,7 @@ async function cxSemana(c, pl) {
     return `<article class="cxses${r || x.hecho ? " cxdone" : ""}"><div class="cxsb${r || x.hecho ? " cxdone" : ""}"><span class="d">${esc(cap(fdate(x.fecha, { weekday: "long", day: "numeric", month: "short" })))}${r ? ` · hecho${r.created_at ? " a las " + esc(new Date(r.created_at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })) : ""}` : x.programa ? " · " + esc(x.programa) : ""}</span><h2>${esc(x.titulo)}</h2>
       <div class="chips">${r ? `${r.duracion_min ? `<span>${r.duracion_min} min</span>` : ""}${r.rpe_sesion != null ? `<span>Dureza ${r.rpe_sesion}/10</span>` : ""}<span>${st.series} series</span>${st.vol ? `<span>${fmt(Math.round(st.vol))} kg</span>` : ""}` : `${cc.dur_est ? `<span>${esc(cc.dur_est)} min</span>` : ""}<span>${exs.length} ejercicios</span><span>${nTot} series</span>${effs2.length ? `<span>${esc(effs2.slice(0, 2).join(" · "))}</span>` : ""}`}</div></div>
       ${cc.objetivo ? `<p class="cxobj"><b>Objetivo</b> · ${esc(cc.objetivo)}</p>` : ""}${r && r.comentario ? `<p class="cxobj"><b>Comentario</b> · «${esc(r.comentario)}»</p>` : ""}
-      <div class="cxsact"><button class="btn sm" data-act="asig-edit" data-id="${esc(x.id)}">Editar sesión</button><button class="btn sm" data-act="ses-mover" data-id="${esc(x.id)}">Mover de día</button><button class="btn sm" data-act="ses-dup" data-id="${esc(x.id)}">Duplicar</button></div>
+      <div class="cxsact"><button class="btn sm" data-act="asig-edit" data-id="${esc(x.id)}">Editar</button><button class="btn sm" data-act="ses-mover" data-id="${esc(x.id)}">Mover</button><button class="btn sm" data-act="ses-dup" data-id="${esc(x.id)}">Duplicar</button></div>
       <div class="cxsin">${cc.calentamiento ? `<details class="cxex"><summary><div class="grow"><b>Calentamiento</b><span>${esc(String(cc.calentamiento).split("\n")[0].slice(0, 60))}</span></div><span class="wxchev" aria-hidden="true"></span></summary><div class="cxexb"><p class="small" style="white-space:pre-wrap;margin:0">${esc(cc.calentamiento)}</p></div></details>` : ""}
       ${grupos.map(g => `<div class="cxbl"><div class="cxblh"><span class="l">${esc(g.k.length === 1 ? g.k : g.k.slice(0, 1).toUpperCase())}</span><h4>${esc(g.k.length === 1 ? BLK[g.k] ? `Bloque ${g.k}` : g.k : g.k)}</h4></div>
         ${g.items.map(([e, i]) => { const av = exAvisos(e, i, exs); const hechos = r ? (r.sets || []).filter(s => s.ejercicio === e.nombre && !esAprox(s)) : null; const u = ultima(e.nombre);
@@ -3566,7 +3567,9 @@ async function cxSemana(c, pl) {
   };
   const delDia = vis.filter(x => x.fecha === sel);
   const nav = `<div class="cxwn"><button class="cnav" data-act="wk" data-w="${addDays(wk, -7)}" aria-label="Semana anterior">‹</button><b>${esc(fdate(wk, { day: "numeric", month: "short" }))} – ${esc(fdate(wEnd, { day: "numeric", month: "short" }))}${(() => { for (const b of pl.bloques || []) { const w = (b.semanas || []).find(s => s.inicio <= wk && wk <= s.fin); if (w) return " · " + esc(semTxt(w.nombre)); } return ""; })()}</b><button class="cnav" data-act="wk" data-w="${addDays(wk, 7)}" aria-label="Semana siguiente">›</button></div>`;
-  return `${nav}<div class="cxws">${tira}</div>${resumen}${delDia.length ? delDia.map(sesion).join("") : `<div class="card empty">${esc(cap(fdate(sel, { weekday: "long", day: "numeric" })))} · nada programado. <button class="btn sm" data-act="asig-new" data-d="${sel}">+ Añadir</button></div>`}<button class="cxfab" data-act="asig-new" data-d="${sel}" aria-label="Añadir al ${esc(fdate(sel))}">+</button>`;
+  const bq = (pl.bloques || []).find(b => (b.semanas || []).some(w => w.inicio <= wk && wk <= w.fin)) || mesoActual(pl, t);
+  const mz = bq && (bq.semanas || []).length ? `<div class="cxmz"><span>${esc(bq.nombre || "Mesociclo")}</span>${bq.semanas.map((w, i) => `<button data-act="wk" data-w="${monday(w.inicio)}" aria-pressed="${w.inicio <= wk && wk <= w.fin}"${w.inicio <= t && t <= w.fin ? ` class="now"` : ""}>S${i + 1}</button>`).join("")}</div>` : "";
+  return `${nav}${mz}<div class="cxws">${tira}</div>${resumen}${delDia.length ? delDia.map(sesion).join("") : `<div class="card empty">${esc(cap(fdate(sel, { weekday: "long", day: "numeric" })))} · nada programado. <button class="btn sm" data-act="asig-new" data-d="${sel}">+ Añadir</button></div>`}<button class="cxfab" data-act="asig-new" data-d="${sel}" aria-label="Añadir al ${esc(fdate(sel))}">+</button>`;
 }
 document.addEventListener("toggle", e => { const d = e.target; if (d && d.dataset && d.dataset.pl) { S.coach.plo = S.coach.plo || {}; S.coach.plo[d.dataset.pl] = d.open; } }, true);
 async function sesMover(id, dup) {
@@ -5099,9 +5102,10 @@ document.addEventListener("click", async ev => {
       case "go-plan": S.coach.tabFix = true; S.coach.tab = "plan"; S.coach.cid = null; location.hash = "c-" + a.dataset.cid; break;
       case "ctab": { if (a.getAttribute("aria-current") === "true" && !a.dataset.s) break; await cxGo(a.dataset.t, a.dataset.s); window.scrollTo(0, 0); break; }
       case "csub": { if (a.getAttribute("aria-selected") === "true") break; S.coach.csub = S.coach.csub || {}; S.coach.csub[a.dataset.c] = a.dataset.t; await cxGo(); break; }
-      case "hday": { S.coach.hday = a.dataset.d; a.parentElement.querySelectorAll(".cxd").forEach(b => b.classList.toggle("sel", b === a)); const dd = $("#cx-dd"); if (dd && S.coach.hdet) dd.innerHTML = S.coach.hdet[a.dataset.d] || ""; break; }
+      case "hday": { S.coach.hday = a.dataset.d; a.parentElement.querySelectorAll(".cxw").forEach(b => b.classList.toggle("sel", b === a)); const dd = $("#cx-dd"); if (dd && S.coach.hdet) dd.innerHTML = S.coach.hdet[a.dataset.d] || ""; break; }
       case "go-sem": { const d = a.dataset.d; S.coach.wk = monday(d); S.coach.wd = d; await cxGo("prog", "semana"); window.scrollTo(0, 0); break; }
       case "wday": { S.coach.wd = a.dataset.d; S.coach.keep = true; await cxGo(); break; }
+      case "wk-go": { S.coach.wk = a.dataset.w; S.coach.wd = null; await cxGo("prog", "semana"); break; }
       case "wk": { S.coach.wk = a.dataset.w; S.coach.wd = null; S.coach.keep = true; await cxGo(); break; }
       case "ses-mover": sesMover(a.dataset.id, false); break;
       case "ses-dup": sesMover(a.dataset.id, true); break;
