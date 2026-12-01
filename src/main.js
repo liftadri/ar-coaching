@@ -153,7 +153,7 @@ function lineChart(pts, o = {}) {
   if (pts.length < 2) return `<div class="empty">${esc(o.empty || "Aún no hay suficientes datos para la gráfica")}</div>`;
   const W = chW(560), H = W < 400 ? 180 : 210, P = { l: 36, r: 40, t: 12, b: 24 };
   const xs = pts.map(p => parseD(p.x).getTime()); const x0 = Math.min(...xs), x1 = Math.max(...xs) || x0 + 1;
-  let y0 = Math.min(...pts.map(p => p.y)), y1 = Math.max(...pts.map(p => p.y)); if (o.yMin != null) { y0 = o.yMin; y1 = o.yMax; } else { const pd = (y1 - y0) * .15 || 1; y0 -= pd; y1 += pd; }
+  let y0 = Math.min(...pts.map(p => p.y)), y1 = Math.max(...pts.map(p => p.y)); if (o.yMin != null) { y0 = o.yMin; y1 = o.yMax; } else { const pd = (y1 - y0) * .15 || 1; y0 -= pd; y1 += pd; if (o.minSpan && y1 - y0 < o.minSpan) { const m = (y0 + y1) / 2; y0 = m - o.minSpan / 2; y1 = m + o.minSpan / 2; } }
   const tk = niceTicks(y0, y1, 4); if (o.yMin == null) { y0 = tk[0]; y1 = tk[tk.length - 1]; }
   const X = t => P.l + (t - x0) / ((x1 - x0) || 1) * (W - P.l - P.r), Y = v => P.t + (1 - (v - y0) / (y1 - y0)) * (H - P.t - P.b);
   let g = tk.filter(v => v >= y0 && v <= y1).map(v => `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${P.l - 6}" y="${Y(v) + 4}" text-anchor="end">${fmt(v, y1 - y0 < 1 ? 2 : 1)}</text>`).join("");
@@ -4171,7 +4171,7 @@ async function evoSub(c, sub) {
   } else if (sub === "cuerpo") {
     const [ws, ms] = await Promise.all([q(sb.from("weights").select("fecha,kg").eq("client_id", cid).order("fecha", { ascending: true }).limit(400)), q(sb.from("measurements").select("*").eq("client_id", cid).order("fecha", { ascending: false }).limit(30))]);
     const byW = {}; ws.forEach(w => { const k = monday(w.fecha); (byW[k] = byW[k] || []).push(+w.kg); });
-    body = `<div class="card"><h2>Peso medio semanal</h2>${lineChart(Object.entries(byW).map(([x, v]) => ({ x, y: avg(v) })), { label: "Peso medio semanal" })}</div><div class="card"><h2>Medidas <small>cm</small></h2>${ms.length ? `<div class="tbl">${medTable(ms)}</div>` : `<div class="empty">Sin medidas.</div>`}</div>`;
+    body = `<div class="card"><h2>Peso medio semanal</h2>${lineChart(Object.entries(byW).map(([x, v]) => ({ x, y: avg(v) })), { label: "Peso medio semanal", unit: "kg", minSpan: 3 })}</div><div class="card"><h2>Medidas <small>cm</small></h2>${ms.length ? `<div class="tbl">${medTable(ms)}</div>` : `<div class="empty">Sin medidas.</div>`}</div>`;
   } else if (sub === "fotos") {
     const ph = await q(sb.from("photos").select("*").eq("client_id", cid).order("fecha", { ascending: false }).limit(40)); let urls = {};
     if (ph.length) { const { data } = await sb.storage.from("fotos").createSignedUrls(ph.map(p => p.path), 600); (data || []).forEach(d => { if (d.signedUrl) urls[d.path] = d.signedUrl; }); }
@@ -4449,7 +4449,8 @@ async function tabRecup(c, part) {
   ca.forEach(x => { const r = x.resultado || {}; if (r.rpe != null && r.min) load[x.fecha] = (load[x.fecha] || 0) + r.rpe * r.min; }); // el cardio también suma carga
   const sumR = (end, n) => { let s = 0; for (let k = 0; k < n; k++) s += load[addDays(end, -k)] || 0; return s; };
   // El ratio solo tiene sentido con registros continuos: al menos 3 de las 4 semanas crónicas con carga y la semana actual registrada
-  const cubre = d => [0, 1, 2, 3].filter(k => sumR(addDays(d, -7 * k), 7) > 0).length >= 3 && sumR(d, 7) > 0;
+  const ld0 = Object.keys(load).filter(k => load[k] > 0).sort()[0]; // primer día con carga registrada: hacen falta 4 semanas de historial para la media crónica
+  const cubre = d => !!ld0 && ld0 <= addDays(d, -21) && [0, 1, 2, 3].filter(k => sumR(addDays(d, -7 * k), 7) > 0).length >= 3 && sumR(d, 7) > 0;
   const acwr = {}; all.forEach(d => { const ch = sumR(d, 28) / 4; if (ch > 0 && cubre(d)) acwr[d] = sumR(d, 7) / ch; });
   const acwrE = {}; if (Object.keys(load).length) { const e = ewmaSeries(all, load); Object.keys(e).forEach(d => { if (cubre(d)) acwrE[d] = e[d]; }); }
   const tendon = (await q(sb.from("readaptaciones").select("protocolo").eq("client_id", c.id).eq("estado", "activa")).catch(() => [])).some(r => r.protocolo === "tendon");
@@ -4482,7 +4483,7 @@ async function tabRecup(c, part) {
     bien: `<div class="cols2"><div class="card"><h2>Bienestar general <small>1–5</small></h2>${multiChart(days, [{ name: "Cada día", color: "#9ed6bb", v: wi, line: false, dots: true, dec: 2 }, { name: "Media 7 días", color: "#16603f", v: wi7, w: 2.6, dec: 2 }], { yMin: 1, yMax: 5, dec: 1, empty: "Sin cuestionarios" })}</div>
   <div class="card"><h2>Cuestionario diario <small>${hd.length} días · 5 = mejor</small></h2>${heat}</div></div>`,
     carga: `<div class="cols2"><div class="card"><h2>Carga interna <small>RPE × minutos</small></h2>${multiChart(days, [{ name: "Carga", color: "#f39c12", v: load }], { bars: true, yMin: 0, empty: "Hace falta que registre dureza y minutos al terminar los entrenos" })}<div class="kpis"><div class="kpi"><span>Carga 7 días</span><b>${fmt(sumR(t, 7), 0)}</b><em>UA</em></div><div class="kpi"><span>Media semanal</span><b>${fmt(sumR(t, 28) / 4, 0)}</b><em>UA</em></div></div></div>
-  <div class="card"><h2>Ratio agudo:crónico</h2>${multiChart(days, [{ name: "Ratio (EWMA)", color: "#e8491a", v: acwrE, dec: 2, w: 2.4 }], { yMin: 0, yMax: 2.2, dec: 1, band: Object.fromEntries(days.map(d => [d, [0.8, 1.3]])), bandName: "Zona buena 0,8–1,3", ref: 1.5, refName: "Por encima, subida brusca", empty: "Aparece cuando lleve 3–4 semanas seguidas registrando dureza y minutos en sus entrenos" })}</div></div>` };
+  <div class="card"><h2>Ratio agudo:crónico</h2>${days.filter(d => acwrE[d] != null).length >= 7 ? multiChart(days, [{ name: "Ratio (EWMA)", color: "#e8491a", v: acwrE, dec: 2, w: 2.4 }], { yMin: 0, yMax: 2.2, dec: 1, band: Object.fromEntries(days.map(d => [d, [0.8, 1.3]])), bandName: "Zona buena 0,8–1,3", ref: 1.5, refName: "Por encima, subida brusca", empty: "Aparece cuando lleve 3–4 semanas seguidas registrando dureza y minutos en sus entrenos" }) : `<div class="empty">Aparece cuando lleve unas 4 semanas seguidas registrando la dureza y los minutos de sus entrenos. Ahora hay pocos días con esos datos y la gráfica saldría a trozos.</div>`}</div></div>` };
   return P;
 }
 
