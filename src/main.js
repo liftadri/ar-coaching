@@ -146,10 +146,12 @@ async function offPrefetch(asig) {
 
 /* ================= Gráfica sencilla ================= */
 function niceTicks(a, b, n) { const span = b - a || 1; const s0 = span / n; const mag = 10 ** Math.floor(Math.log10(s0)); const st = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= s0) || 10 * mag; const t = []; for (let v = Math.floor(a / st) * st; v <= b + st * 0.999; v += st) t.push(+v.toFixed(6)); return t; }
+// En el móvil la gráfica se dibuja al ancho real de la pantalla: así el texto se ve a su tamaño y no diminuto
+const chW = def => { const w = window.innerWidth || 1000; return w < 760 ? Math.max(280, Math.min(def, w - 72)) : def; };
 function lineChart(pts, o = {}) {
   pts = pts.filter(p => p.y != null && parseD(p.x)).sort((a, b) => a.x.localeCompare(b.x));
   if (pts.length < 2) return `<div class="empty">${esc(o.empty || "Aún no hay suficientes datos para la gráfica")}</div>`;
-  const W = 560, H = 210, P = { l: 40, r: 44, t: 12, b: 24 };
+  const W = chW(560), H = W < 400 ? 180 : 210, P = { l: 36, r: 40, t: 12, b: 24 };
   const xs = pts.map(p => parseD(p.x).getTime()); const x0 = Math.min(...xs), x1 = Math.max(...xs) || x0 + 1;
   let y0 = Math.min(...pts.map(p => p.y)), y1 = Math.max(...pts.map(p => p.y)); if (o.yMin != null) { y0 = o.yMin; y1 = o.yMax; } else { const pd = (y1 - y0) * .15 || 1; y0 -= pd; y1 += pd; }
   const tk = niceTicks(y0, y1, 4); if (o.yMin == null) { y0 = tk[0]; y1 = tk[tk.length - 1]; }
@@ -160,7 +162,7 @@ function lineChart(pts, o = {}) {
   g += `<path d="${d} L${c[c.length - 1][0]} ${H - P.b} L${c[0][0]} ${H - P.b} Z" fill="var(--accent)" opacity=".1"/><path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linejoin="round"/>`;
   g += c.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${i === c.length - 1 ? 4.5 : 2.6}" fill="${i === c.length - 1 ? "var(--accent)" : "var(--surface)"}" stroke="var(--accent)" stroke-width="2"/>`).join("");
   const l = c[c.length - 1]; g += `<text x="${l[0] + 8}" y="${l[1] + 4}" style="fill:var(--accent);font-weight:700">${fmt(l[2], o.dec ?? 1)}</text>`;
-  const step = Math.max(1, Math.ceil(pts.length / 5)); g += pts.filter((p, i) => i % step === 0 || i === pts.length - 1).map(p => `<text x="${X(parseD(p.x).getTime())}" y="${H - 5}" text-anchor="middle">${esc(fdate(p.x))}</text>`).join("");
+  const step = Math.max(1, Math.ceil(pts.length / Math.max(2, Math.floor((W - P.l - P.r) / 75)))); g += pts.filter((p, i) => i % step === 0 || i === pts.length - 1).map(p => `<text x="${X(parseD(p.x).getTime())}" y="${H - 5}" text-anchor="middle">${esc(fdate(p.x))}</text>`).join("");
   g += `<line class="guide" x1="0" x2="0" y1="${P.t}" y2="${H - P.b}" stroke="var(--muted)" stroke-dasharray="3 3" style="display:none"/><circle class="hl" r="6" fill="var(--accent)" stroke="#fff" stroke-width="2" style="display:none"/>`;
   const data = c.map((q2, i) => [+q2[0].toFixed(1), +q2[1].toFixed(1), (pts[i].lbl || fdate(pts[i].x, { weekday: "short", day: "numeric", month: "short" })) + " · " + fmt(q2[2], o.dec ?? 1) + (o.unit ? " " + o.unit : "") + (pts[i].tip ? " · " + pts[i].tip : "")]);
   return `<div class="chart" data-pts="${esc(JSON.stringify(data))}" data-w="${W}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label || "Gráfica")}">${g}</svg><div class="ctip" role="status" hidden></div></div>`;
@@ -3047,10 +3049,10 @@ function tExtraHTML(x, refs, coach = true) {
     const r = x.datos && Object.keys(x.datos).length ? t.calc(x.datos) : null; let cmp = "";
     if (t.cmp && refs) { const prev = refs.filter(y => y.clave === x.clave && y !== x && tKey(y.nombre) === tKey(x.nombre) && String(y.fecha || "") <= String(x.fecha || "") && y.id !== x.id).sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")))[0]; const c = prev ? t.cmp(x, prev) : null; if (c) cmp = `<div class="tint ${c.n || ""}">${esc(c.txt)}</div>`; }
     const body = r && !r.err ? `${(r.out || []).map(i => `<div class="tint ${i.n || ""}">${esc(i.txt)}</div>`).join("")}${cmp}${r.tabla ? `<details class="tcalc"><summary>Tabla de cargas y cálculos</summary>${r.tabla}</details>` : ""}` : cmp;
-    return `${t.que && coach ? `<p class="tque sm">${esc(t.que)}</p>` : ""}${body}${coach ? `<details class="tproto"><summary>Cómo se hace</summary><ol>${(t.proto || []).map(p => `<li>${esc(p)}</li>`).join("")}</ol></details>` : ""}`;
+    return `${body}${coach ? `<details class="tproto"><summary>Qué mide y cómo se hace</summary>${t.que ? `<p class="tque sm">${esc(t.que)}</p>` : ""}<ol>${(t.proto || []).map(p => `<li>${esc(p)}</li>`).join("")}</ol></details>` : ""}`;
   }
   const lsiNote = t.lsi && tLsiX(x) != null ? `<p class="tiny muted" style="margin:2px 0 0">El LSI solo no basta: la pierna sana también pierde rendimiento. Compáralo con su valor previo a la lesión (Simon 2020; Simonsson 2025).</p>` : "";
-  return `${x.referencia ? `<span class="chip">Referencia previa a la lesión</span>` : ""}${it.map(i => `<div class="tint ${i.n}">${esc(i.txt)}</div>`).join("")}${vsRef}${coach ? lsiNote + `<details class="tproto"><summary>Cómo se hace</summary>${Array.isArray(t.proto) ? `<ol>${t.proto.map(p => `<li>${esc(p)}</li>`).join("")}</ol>` : `<p>${esc(t.proto)}</p>`}</details>` : ""}`;
+  return `${x.referencia ? `<span class="chip">Referencia previa a la lesión</span>` : ""}${it.map(i => `<div class="tint ${i.n}">${esc(i.txt)}</div>`).join("")}${vsRef}${coach ? `<details class="tproto"><summary>Qué mide y cómo se hace</summary>${t.que ? `<p class="tque sm">${esc(t.que)}</p>` : ""}${lsiNote}${Array.isArray(t.proto) ? `<ol>${t.proto.map(p => `<li>${esc(p)}</li>`).join("")}</ol>` : `<p>${esc(t.proto)}</p>`}</details>` : ""}`;
 }
 /* criterio automático: último test de una clave */
 function lastTest(ts, k) { return ts.filter(x => x.clave === k && !x.referencia).sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")) || String(b.created_at || "").localeCompare(String(a.created_at || "")))[0]; }
@@ -4128,9 +4130,9 @@ const EVO = [["recuperacion", "Recuperación"], ["fuerza", "Progreso de cargas"]
 // Evolución: 4 tarjetas, cada una con su deslizante de vistas
 const EVC = [
   ["rend", "Rendimiento", [["fuerza", "Cargas"], ["entrenos", "Sesiones"], ["tests", "Tests"]]],
-  ["recup", "Recuperación", [["bien", "Bienestar"], ["hrv", "HRV, pulso y sueño"], ["carga", "Carga y ACWR"]]],
+  ["recup", "Recuperación", [["bien", "Bienestar"], ["hrv", "Sueño y pulso"], ["carga", "Carga"]]],
   ["cuerpo", "Cuerpo", [["cuerpo", "Peso y medidas"], ["fotos", "Fotos"]]],
-  ["cumpl", "Cumplimiento", [["actividad", "Semanas y tareas"], ["habitos", "Hábitos"]]]];
+  ["cumpl", "Cumplimiento", [["actividad", "Tareas"], ["habitos", "Hábitos"]]]];
 async function tabEvo(c) {
   const SW = S.coach.sw = S.coach.sw || {};
   if (S.coach.evo) { const to = { recuperacion: ["recup", "bien"], wellness: ["recup", "bien"], fuerza: ["rend", "fuerza"], entrenos: ["rend", "entrenos"], tests: ["rend", "tests"], cuerpo: ["cuerpo", "cuerpo"], fotos: ["cuerpo", "fotos"], actividad: ["cumpl", "actividad"] }[S.coach.evo]; if (to) SW[to[0]] = to[1]; S.coach.evo = null; S.coach.evoFocus = to && to[0]; }
@@ -4176,10 +4178,10 @@ async function evoSub(c, sub) {
     body = `<div class="card">${ph.length ? `<div class="photos">${ph.map(p => urls[p.path] ? `<figure style="margin:0"><img src="${esc(urls[p.path])}" alt="${esc(p.vista)} ${esc(fdate(p.fecha))}" loading="lazy"><figcaption class="tiny muted">${esc(fdate(p.fecha))} · ${esc(p.vista)}</figcaption></figure>` : "").join("")}</div>` : `<div class="empty">Sin fotos.</div>`}</div>`;
   } else {
     const [ts] = await Promise.all([q(sb.from("tests").select("*").eq("client_id", cid).order("fecha", { ascending: false, nullsFirst: false })), exLib().catch(() => [])]); S.coach.tests = ts.slice().reverse();
-    body = testsHTML(ts, true) + `<form id="f-test" class="card" style="display:flex;flex-direction:column;gap:10px"><h2>Añadir test</h2>
+    body = testsHTML(ts, true) + `<details class="card addt"${ts.length || S.coach.tclave ? "" : " open"}><summary><span class="addt-i" aria-hidden="true">+</span>Añadir test</summary><form id="f-test" style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
     <div class="grid2"><div class="f"><label>Test</label>${tCatSelect(S.coach.tclave || "")}</div><div class="f"><label>Fecha</label><input type="date" name="fecha" value="${today()}"></div></div>
     <div id="t-campos" style="display:flex;flex-direction:column;gap:10px">${tCampos(S.coach.tclave || "")}</div>
-    <div class="f"><label>Notas</label><input name="notas" placeholder="Condiciones, dispositivo, sensaciones…"></div><button class="btn pri">Guardar test</button></form>${exDatalist()}<datalist id="tests-dl">${[...new Set(ts.filter(x => !x.clave).map(x => x.nombre))].map(n => `<option value="${esc(n)}">`).join("")}</datalist>`;
+    <div class="f"><label>Notas</label><input name="notas" placeholder="Condiciones, dispositivo, sensaciones…"></div><button class="btn pri">Guardar test</button></form></details>${exDatalist()}<datalist id="tests-dl">${[...new Set(ts.filter(x => !x.clave).map(x => x.nombre))].map(n => `<option value="${esc(n)}">`).join("")}</datalist>`;
   }
   return body;
 }
@@ -4407,7 +4409,7 @@ async function saveProg(f) {
 /* ================= Recuperación (entrenador) ================= */
 // Gráfica de varias series con banda opcional; tooltip con todos los valores del día
 function multiChart(days, series, o = {}) {
-  const W = 620, H = o.h || 220, P = { l: 40, r: 16, t: 12, b: 24 };
+  const W = chW(620), H = o.h || (W < 400 ? 190 : 220), P = { l: 34, r: 12, t: 12, b: 24 };
   const vals = series.flatMap(s => days.map(d => s.v[d]).filter(v => v != null)).concat((o.band ? days.flatMap(d => o.band[d] ? [o.band[d][0], o.band[d][1]] : []) : []), o.ref != null ? [o.ref] : []);
   const nData = series.reduce((t, sr) => t + days.filter(d => sr.v[d] != null).length, 0);
   if (nData < (o.bars ? 1 : 2)) return `<div class="empty">${esc(o.empty || "Aún no hay suficientes datos")}</div>`;
@@ -4419,9 +4421,9 @@ function multiChart(days, series, o = {}) {
   if (o.ref != null) g += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(o.ref)}" y2="${Y(o.ref)}" stroke="var(--muted)" stroke-dasharray="4 4"/>`;
   if (o.bars) { const bw = Math.max(2, (W - P.l - P.r) / n * .62); const s0 = series[0]; g += days.map((d, i) => s0.v[d] != null ? `<rect x="${X(i) - bw / 2}" y="${Y(Math.max(s0.v[d], y0))}" width="${bw}" height="${Math.max(0, Y(y0) - Y(Math.max(s0.v[d], y0)))}" rx="2" fill="${o.barColor ? o.barColor(s0.v[d], d) : s0.color}"/>` : "").join(""); }
   series.forEach((sr, si) => { if (o.bars && si === 0) return; let dd = "", on = false; days.forEach((d, i) => { const v = sr.v[d]; if (v == null) { on = false; return; } dd += (on ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1) + " "; on = true; });
-    g += `<path d="${dd}" fill="none" stroke="${sr.color}" stroke-width="${sr.w || 2}" ${sr.dash ? `stroke-dasharray="${sr.dash}"` : ""} stroke-linejoin="round"/>`;
-    if (sr.dots) g += days.map((d, i) => sr.v[d] != null ? `<circle cx="${X(i)}" cy="${Y(sr.v[d])}" r="2.4" fill="${sr.color}"/>` : "").join(""); });
-  const step = Math.max(1, Math.ceil(n / 6)); g += days.map((d, i) => i % step === 0 || i === n - 1 ? `<text x="${X(i)}" y="${H - 5}" text-anchor="middle">${esc(fdate(d))}</text>` : "").join("");
+    if (sr.line !== false) g += `<path d="${dd}" fill="none" stroke="${sr.color}" stroke-width="${sr.w || 2}" ${sr.dash ? `stroke-dasharray="${sr.dash}"` : ""} stroke-linejoin="round"/>`;
+    if (sr.dots) g += days.map((d, i) => sr.v[d] != null ? `<circle cx="${X(i)}" cy="${Y(sr.v[d])}" r="${sr.line === false ? 3 : 2.4}" fill="${sr.color}"/>` : "").join(""); });
+  const step = Math.max(1, Math.ceil(n / Math.max(2, Math.floor((W - P.l - P.r) / 75)))); g += days.map((d, i) => i % step === 0 || i === n - 1 ? `<text x="${X(i)}" y="${H - 5}" text-anchor="middle">${esc(fdate(d))}</text>` : "").join("");
   g += `<line class="guide" x1="0" x2="0" y1="${P.t}" y2="${H - P.b}" stroke="var(--muted)" stroke-dasharray="3 3" style="display:none"/><circle class="hl" r="5" fill="${series[0].color}" stroke="#fff" stroke-width="2" style="display:none"/>`;
   const data = days.map((d, i) => { const main = series.find(sr => sr.v[d] != null); return [+X(i).toFixed(1), main ? +Y(main.v[d]).toFixed(1) : Y(y0), fdate(d, { weekday: "short", day: "numeric", month: "short" }) + " · " + series.map(sr => sr.v[d] != null ? `${sr.name} ${fmt(sr.v[d], sr.dec ?? o.dec ?? 0)}${o.unit ? " " + o.unit : ""}` : "").filter(Boolean).join(" · ") + (o.band && o.band[d] ? ` · normal ${fmt(o.band[d][0])}–${fmt(o.band[d][1])}` : "")]; }).filter(p => series.some(sr => true));
   return `<div class="chart" data-pts="${esc(JSON.stringify(data))}" data-w="${W}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label || "Gráfica")}">${g}</svg><div class="ctip" role="status" hidden></div></div>
@@ -4466,21 +4468,21 @@ async function tabRecup(c, part) {
   const mol = wl.filter(w => w.molestia_zona && w.fecha >= addDays(t, -14)); if (mol.length) al.push(`Molestias en los últimos 14 días: ${mol.map(m => `${m.molestia_zona} ${m.molestia_0a10 ?? "?"}/10 (${fdate(m.fecha)})`).join(" · ")}.`);
   // Mapa de calor del cuestionario
   const IT = [...WK.map(([k, l]) => [k, l]), ["apetito", "Apetito (3 = óptimo)"]];
-  const hd = days.slice(-28);
+  const hd = days.slice((window.innerWidth || 1000) < 760 ? -14 : -28);
   const col = (k, v) => { if (v == null) return "transparent"; const sc = k === "apetito" ? 5 - Math.abs(v - 3) * 2 : v; return ["#e5484d", "#f08c4b", "#f2c94c", "#8fcf6b", "#2f9e6e"][Math.max(0, Math.min(4, Math.round(sc) - 1))]; };
   const heat = `<div class="heat" style="--n:${hd.length}"><span></span>${hd.map(d => `<span class="hdd">${dow(d) === 1 ? esc(fdate(d)) : ""}</span>`).join("")}${IT.map(([k, l]) => `<span class="hl2">${esc(l)}</span>${hd.map(d => { const w = wl.find(x => x.fecha === d); const v = w ? num(w[k]) : null; return `<span class="hc" style="background:${col(k, v)}" title="${esc(fdate(d, { weekday: "short", day: "numeric", month: "short" }) + " · " + l + ": " + (v ?? "—"))}">${v ?? ""}</span>`; }).join("")}`).join("")}</div>`;
-  const W = [[28, "4 semanas"], [42, "6 semanas"], [84, "12 semanas"], [120, "4 meses"]];
+  const W = [[28, "1 mes"], [42, "6 sem."], [84, "3 meses"], [120, "4 meses"]];
   const P = {
     win: `<div class="subtabs rwin">${W.map(([n, l]) => `<button data-act="rec-w" data-n="${n}" aria-current="${win === n}">${l}</button>`).join("")}</div>`,
-    al: al.length || ok.length ? `<div class="ralr">${al.map(a => `<div class="alr bad">⚠ ${esc(a)}</div>`).join("")}${ok.map(a => `<div class="alr ok">✓ ${esc(a)}</div>`).join("")}</div>` : "",
+    al: al.length || ok.length ? `<div class="ralr">${al.map(a => `<div class="alr bad">⚠ ${esc(a)}</div>`).join("")}${ok.length ? `<details class="ralok"><summary>${al.length ? "" : "✓ Todo en orden · "}${ok.length} ${ok.length === 1 ? "indicador bien" : "indicadores bien"}</summary>${ok.map(a => `<div class="alr ok">✓ ${esc(a)}</div>`).join("")}</details>` : ""}</div>` : "",
     hrv: `<div class="cols2">
-  <div class="card"><h2>HRV / VFC <small>ms</small></h2>${multiChart(days, [{ name: "HRV", color: "#2b7de9", v: hrv, w: 1.4, dots: true }, { name: "Media 7 días", color: "#173f8a", v: hrv7, w: 2.6 }], { band, bandName: "Rango normal (60 días)", empty: "Sin datos de HRV" })}</div>
-  <div class="card"><h2>FC en reposo <small>lpm</small></h2>${multiChart(days, [{ name: "FC", color: "#e5484d", v: fc, w: 1.4, dots: true }, { name: "Media 7 días", color: "#8c1d22", v: fc7, w: 2.6 }], { band: fcBase, bandName: "Habitual (30 días ± 1 DE)", empty: "Sin datos de FC en reposo" })}</div>
-  <div class="card"><h2>Sueño <small>horas</small></h2>${multiChart(days, [{ name: "Horas", color: "#7c5cff", v: sh, dec: 1 }], { bars: true, ref: 7, refName: "7 h", yMin: 0, yMax: Math.max(10, ...Object.values(sh)), barColor: v => v < 6 ? "#e5484d" : v < 7 ? "#f2c94c" : "#7c5cff", dec: 1, empty: "Sin datos de sueño" })}</div></div>`,
-    bien: `<div class="cols2"><div class="card"><h2>Bienestar general <small>1–5</small></h2>${multiChart(days, [{ name: "Bienestar", color: "#2f9e6e", v: wi, w: 1.4, dots: true, dec: 2 }, { name: "Media 7 días", color: "#16603f", v: wi7, w: 2.6, dec: 2 }], { yMin: 1, yMax: 5, dec: 1, empty: "Sin cuestionarios" })}</div>
-  <div class="card"><h2>Cuestionario diario <small>28 días · 5 = mejor</small></h2>${heat}</div></div>`,
-    carga: `<div class="cols2"><div class="card"><h2>Carga interna <small>RPE × minutos</small></h2>${multiChart(days, [{ name: "Carga", color: "#f39c12", v: load }], { bars: true, yMin: 0, empty: "Hace falta que registre dureza y minutos al terminar los entrenos" })}<div class="kpis"><div class="kpi"><span>Carga 7 días</span><b>${fmt(sumR(t, 7), 0)}</b><em>UA</em></div><div class="kpi"><span>Media semanal (28 d)</span><b>${fmt(sumR(t, 28) / 4, 0)}</b><em>UA</em></div><div class="kpi"><span>Monotonía</span><b>${mono != null ? fmt(mono, 1) : "—"}</b><em>&gt; 2 = poco variada</em></div><div class="kpi"><span>Strain</span><b>${strain != null ? fmt(strain, 0) : "—"}</b><em>carga × monotonía</em></div></div></div>
-  <div class="card"><h2>Ratio agudo:crónico <small>media móvil y EWMA</small></h2>${multiChart(days, [{ name: "Media móvil 7:28", color: "#22242f", v: acwr, dec: 2 }, { name: "EWMA (Impellizzeri)", color: "#e8491a", v: acwrE, dec: 2, w: 2 }], { yMin: 0, yMax: 2.2, dec: 1, band: Object.fromEntries(days.map(d => [d, [0.8, 1.3]])), bandName: "Zona óptima 0,8–1,3", ref: 1.5, refName: "Riesgo > 1,5", empty: "Aparece cuando lleve 3–4 semanas seguidas registrando dureza y minutos en sus entrenos" })}</div></div>` };
+  <div class="card"><h2>HRV / VFC <small>ms</small></h2>${multiChart(days, [{ name: "Cada día", color: "#9cc3f5", v: hrv, line: false, dots: true }, { name: "Media 7 días", color: "#173f8a", v: hrv7, w: 2.6 }], { band, bandName: "Su rango normal", empty: "Sin datos de HRV" })}</div>
+  <div class="card"><h2>FC en reposo <small>lpm</small></h2>${multiChart(days, [{ name: "Cada día", color: "#f2a3a5", v: fc, line: false, dots: true }, { name: "Media 7 días", color: "#8c1d22", v: fc7, w: 2.6 }], { band: fcBase, bandName: "Su rango habitual", empty: "Sin datos de FC en reposo" })}</div>
+  <div class="card"><h2>Sueño <small>horas</small></h2>${multiChart(days, [{ name: "Horas", color: "#7c5cff", v: sh, dec: 1 }], { bars: true, ref: 7, refName: "7 h recomendadas", yMin: 0, yMax: Math.max(10, ...Object.values(sh)), dec: 1, empty: "Sin datos de sueño" })}</div></div>`,
+    bien: `<div class="cols2"><div class="card"><h2>Bienestar general <small>1–5</small></h2>${multiChart(days, [{ name: "Cada día", color: "#9ed6bb", v: wi, line: false, dots: true, dec: 2 }, { name: "Media 7 días", color: "#16603f", v: wi7, w: 2.6, dec: 2 }], { yMin: 1, yMax: 5, dec: 1, empty: "Sin cuestionarios" })}</div>
+  <div class="card"><h2>Cuestionario diario <small>${hd.length} días · 5 = mejor</small></h2>${heat}</div></div>`,
+    carga: `<div class="cols2"><div class="card"><h2>Carga interna <small>RPE × minutos</small></h2>${multiChart(days, [{ name: "Carga", color: "#f39c12", v: load }], { bars: true, yMin: 0, empty: "Hace falta que registre dureza y minutos al terminar los entrenos" })}<div class="kpis"><div class="kpi"><span>Carga 7 días</span><b>${fmt(sumR(t, 7), 0)}</b><em>UA</em></div><div class="kpi"><span>Media semanal</span><b>${fmt(sumR(t, 28) / 4, 0)}</b><em>UA</em></div></div></div>
+  <div class="card"><h2>Ratio agudo:crónico</h2>${multiChart(days, [{ name: "Ratio (EWMA)", color: "#e8491a", v: acwrE, dec: 2, w: 2.4 }], { yMin: 0, yMax: 2.2, dec: 1, band: Object.fromEntries(days.map(d => [d, [0.8, 1.3]])), bandName: "Zona buena 0,8–1,3", ref: 1.5, refName: "Por encima, subida brusca", empty: "Aparece cuando lleve 3–4 semanas seguidas registrando dureza y minutos en sus entrenos" })}</div></div>` };
   return P;
 }
 
