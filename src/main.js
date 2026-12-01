@@ -184,7 +184,7 @@ document.addEventListener("pointerleave", chartLeave, true);
 document.addEventListener("pointerout", ev => { if (ev.target.closest && ev.target.closest(".chart[data-pts]") && !(ev.relatedTarget && ev.relatedTarget.closest && ev.relatedTarget.closest(".chart[data-pts]"))) chartLeave(ev); });
 
 /* ================= Estado ================= */
-const S = { me: null, email: "", view: "hoy", plan: null, sub: {}, coach: { list: [], cid: null, tab: "plan", evo: "actividad" }, lib: { tab: "workouts", ex: null } };
+const S = { me: null, email: "", view: "hoy", plan: null, sub: {}, coach: { list: [], cid: null, tab: "hoy", evo: null }, lib: { tab: "workouts", ex: null } };
 const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const ICON = {
   readapt: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 3.5h3v7h7v3h-7v7h-3v-7h-7v-3h7z"/></svg>`,
@@ -3572,6 +3572,7 @@ async function cxSemana(c, pl) {
   return `${nav}${mz}<div class="cxws">${tira}</div>${resumen}${delDia.length ? delDia.map(sesion).join("") : `<div class="card empty">${esc(cap(fdate(sel, { weekday: "long", day: "numeric" })))} · nada programado. <button class="btn sm" data-act="asig-new" data-d="${sel}">+ Añadir</button></div>`}<button class="cxfab" data-act="asig-new" data-d="${sel}" aria-label="Añadir al ${esc(fdate(sel))}">+</button>`;
 }
 document.addEventListener("toggle", e => { const d = e.target; if (d && d.dataset && d.dataset.pl) { S.coach.plo = S.coach.plo || {}; S.coach.plo[d.dataset.pl] = d.open; } }, true);
+document.addEventListener("click", e => { const sm = e.target.closest && e.target.closest("details.evc > summary"); if (!sm) return; const d = sm.parentElement; if (!d.open) { S.coach.evoOpen = d.dataset.ev; S.coach.evoFocus = null; document.querySelectorAll("details.evc[open]").forEach(x => { if (x !== d) x.open = false; }); } });
 async function sesMover(id, dup) {
   const x = (S.coach.asig || []).find(a => a.id === id) || (await q(sb.from("assignments").select("*").eq("id", id).limit(1)))[0]; if (!x) return;
   sheet(`<h2>${dup ? "Duplicar" : "Mover"} «${esc(x.titulo)}»</h2><form id="f-mover" data-id="${esc(id)}" data-dup="${dup ? 1 : 0}" style="display:flex;flex-direction:column;gap:12px"><div class="f"><label for="mv-f">${dup ? "Copiar al día" : "Nuevo día"}</label><input id="mv-f" type="date" name="fecha" value="${esc(dup ? addDays(x.fecha, 7) : x.fecha)}" required></div><button class="btn pri block">${dup ? "Duplicar" : "Mover"}</button><button type="button" class="btn ghost block" data-act="close">Cancelar</button></form>`);
@@ -3599,7 +3600,7 @@ async function viewCoachClient(cid) {
     : tab === "prog" ? (sub === "semana" ? await cxSemana(c, pl) : sub === "mes" ? await tabPlan(c, pl) : await tabReadapt(c))
     : tab === "progreso" ? (sub === "evo" ? await tabEvo(c, pl) : sub === "informes" ? await tabInformes(c) : await tabCierres(c, pl))
     : tab === "nutri" ? await tabNutri(c, pl)
-    : sub === "info" ? await tabInfo(c, pl) : sub === "inicial" ? await tabInicial(c) : tabCuenta(c);
+    : sub === "info" ? await tabInfo(c, pl) : sub === "inicial" ? await tabInicial(c) : tabCuenta(c, pl) + await consentInfo(c.id) + archivarCard(c);
   if (key !== S.coach.tab + "/" + ctxSub(S.coach.tab)) return; // otra pestaña pedida mientras cargaba
   const mainHTML = `${archBanner(c)}${subSeg(tab)}<div class="cxbody cx-${tab}">${body}</div>`;
   const pills = `<nav class="cxtabs" aria-label="Apartados del cliente">${CTX.map(([k, l]) => `<button data-act="ctab" data-t="${k}" aria-current="${tab === k}">${l}</button>`).join("")}</nav>`;
@@ -4320,7 +4321,7 @@ const EVO = [["recuperacion", "Recuperación"], ["fuerza", "Progreso de cargas"]
 // Evolución: 4 tarjetas, cada una con su deslizante de vistas
 const EVC = [
   ["rend", "Rendimiento", [["fuerza", "Cargas"], ["entrenos", "Sesiones"], ["tests", "Tests"]]],
-  ["recup", "Recuperación", [["bien", "Bienestar"], ["hrv", "Sueño y pulso"], ["carga", "Carga"]]],
+  ["recup", "Recuperación", [["bien", "Bienestar"], ["sueno", "Sueño"], ["vfc", "VFC"], ["pulso", "Pulso en reposo"], ["carga", "Carga"], ["mol", "Molestias"]]],
   ["cuerpo", "Cuerpo", [["cuerpo", "Peso y medidas"], ["fotos", "Fotos"]]],
   ["cumpl", "Cumplimiento", [["actividad", "Tareas"], ["habitos", "Hábitos"]]]];
 async function tabEvo(c) {
@@ -4330,8 +4331,9 @@ async function tabEvo(c) {
   const parts = await Promise.all(EVC.map(async ([id, , vs]) => { const v = SW[id] && vs.some(x => x[0] === SW[id]) ? SW[id] : vs[0][0];
     const html = id === "recup" ? R0[v] + (v === "bien" ? `<details class="evmore"><summary>Ver registros día a día</summary>${await evoSub(c, "wellness")}</details>` : "") : v === "habitos" ? await habitosCoach(c.id, S.coach.pl || {}) : await evoSub(c, v); return [v, html]; }));
   return `<div class="evcs">${EVC.map(([id, l, vs], n) => { const [v, html] = parts[n];
-    return `<section class="card evc" id="evc-${id}"><div class="evh"><h2>${l}</h2>${id === "recup" ? R0.win : ""}</div>${id === "recup" ? R0.al : ""}
-    <div class="seg evseg" aria-label="${l}">${vs.map(([k, t]) => `<button data-act="evo-sw" data-c="${id}" data-t="${k}" aria-pressed="${v === k}">${t}</button>`).join("")}</div><div class="evb">${html}</div></section>`; }).join("")}</div>`;
+    const op = (S.coach.evoFocus || S.coach.evoOpen || "rend") === id; if (op && S.coach.evoFocus) S.coach.evoOpen = S.coach.evoFocus;
+    return `<details class="card evc" id="evc-${id}" data-ev="${id}"${op ? " open" : ""}><summary class="evh"><h2>${l}</h2><span class="wxchev" aria-hidden="true"></span></summary>${id === "recup" ? R0.win + R0.al : ""}
+    ${id === "recup" ? R0.tiles(v) : `<div class="seg evseg" aria-label="${l}">${vs.map(([k, t]) => `<button data-act="evo-sw" data-c="${id}" data-t="${k}" aria-pressed="${v === k}">${t}</button>`).join("")}</div>`}<div class="evb">${html}</div></details>`; }).join("")}</div>`;
 }
 async function evoSub(c, sub) {
   const cid = c.id; let body = "";
@@ -4352,9 +4354,13 @@ async function evoSub(c, sub) {
       const e1 = z => Math.max(...z.s.map(y => e1rm(y.kg, y.reps, y.rir) || 0)); const bestSet = z => z.s.slice().sort((a, b) => (e1rm(b.kg, b.reps, b.rir) || 0) - (e1rm(a.kg, a.reps, a.rir) || 0))[0];
       const best = Math.max(...ses.map(e1)); const mx = Math.max(...ses.flatMap(z => z.s.map(y => +y.kg))); const ch = p0 ? e1(l) - e1(p0) : null; const chT = ses.length > 1 ? e1(l) - e1(ses[0]) : null;
       return { x, l, ses, best, mx, ch, chT, bs: bestSet(l) }; }).sort((a, b) => b.l.f.localeCompare(a.l.f));
-    const chip = v => v == null ? `<span class="muted">—</span>` : `<span class="chip ${v > 0 ? "ok" : v < 0 ? "bad" : ""}">${v > 0 ? "+" : ""}${fmt(v)} kg</span>`;
-    body = exs.length ? `<div class="card"><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><h2 class="grow" style="margin:0">1RM estimado por ejercicio</h2><select id="cex-sel" aria-label="Ejercicio" style="max-width:320px">${exs.map(x => `<option ${x === sel ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></div>${lineChart(pts, { label: "1RM estimado", unit: "kg" })}<p class="tiny muted" style="margin:6px 0 0">Calculado con la mejor serie de cada sesión (carga, repeticiones y RIR).</p></div>
-    <div class="card flat"><div class="tbl"><table class="htable ptab"><thead><tr><th>Ejercicio</th><th>Última sesión</th><th>Mejor serie de esa sesión</th><th class="n">Carga máx.</th><th class="n">1RM est.</th><th class="n">vs. anterior</th><th class="n">vs. inicio</th></tr></thead><tbody>${rows.map((r, i) => `<tr data-act="ex-hist" data-n="${esc(r.x)}"${i >= 6 ? ` class="pxr"` : ""}><td><span class="lnk">${esc(r.x)}</span><div class="tiny muted">${r.ses.length} sesiones</div></td><td>${esc(fdate(r.l.f, { day: "numeric", month: "short" }))}<div class="tiny muted">${r.l.s.length} series</div></td><td>${setPill(r.bs)}</td><td class="n"><b>${fmt(r.mx)}</b> kg</td><td class="n">${r.best ? fmt(r.best) + " kg" : "—"}</td><td class="n">${chip(r.ch)}</td><td class="n">${chip(r.chT)}</td></tr>`).join("")}</tbody></table></div>${rows.length > 6 ? `<button type="button" class="btn ghost sm block pxmore" data-act="px-more" data-l="Ver los ${rows.length - 6} ejercicios restantes">Ver los ${rows.length - 6} ejercicios restantes</button>` : ""}<p class="tiny muted" style="margin:8px 0 0">Pulsa un ejercicio para ver todas sus series.</p></div>` : `<div class="empty">Aún no hay series con carga registradas.</div>`;
+    const top = rows.slice().sort((a, b) => b.ses.length - a.ses.length).slice(0, 5).map(r => r.x); if (sel) { const i = top.indexOf(sel); if (i >= 0) top.splice(i, 1); top.unshift(sel); }
+    const r = rows.find(z => z.x === sel);
+    const ch = r && r.chT != null ? `<span class="rch ${r.chT > 0 ? "up" : r.chT < 0 ? "dn" : "eq"}">${r.chT > 0 ? "↑ +" : r.chT < 0 ? "↓ " : "= "}${fmt(r.chT)} kg desde el inicio</span>` : "";
+    body = exs.length ? `<div class="rexs">${top.map(x => `<button data-act="cex" data-n="${esc(x)}" aria-pressed="${x === sel}">${esc(x)}</button>`).join("")}</div>${exs.length > top.length ? `<select id="cex-sel" class="rexsel" aria-label="Otro ejercicio"><option value="">Otro ejercicio…</option>${exs.filter(x => !top.includes(x)).map(x => `<option>${esc(x)}</option>`).join("")}</select>` : ""}
+    ${r ? `<div class="card rex"><div class="rexh"><div><b>${r.best ? fmt(r.ses.length ? Math.max(...r.l.s.map(y => e1rm(y.kg, y.reps, y.rir) || 0)) : r.best) : "—"}<small> kg</small></b><span>1RM estimado · última sesión</span></div>${ch}</div>${lineChart(pts, { label: "1RM estimado", unit: "kg" })}
+    <div class="rexk"><div><span>Mejor serie</span><b>${fmt(r.bs.kg)} kg × ${esc(r.bs.reps ?? "?")}</b><em>${esc(fdate(r.l.f, { day: "numeric", month: "short" }))}</em></div><div><span>Carga máxima</span><b>${fmt(r.mx)} kg</b><em>en ${r.ses.length} sesiones</em></div><div><span>Mejor 1RM est.</span><b>${fmt(r.best)} kg</b><em>${r.ch == null ? "—" : `${r.ch > 0 ? "+" : ""}${fmt(r.ch)} kg`}</em></div></div>
+    <button class="btn ghost sm block" data-act="ex-hist" data-n="${esc(r.x)}">Ver todas sus series</button></div>` : ""}` : `<div class="empty">Aún no hay series con carga registradas.</div>`;
   } else if (sub === "wellness") {
     const wl = await q(sb.from("wellness").select("*").eq("client_id", cid).order("fecha", { ascending: false }).limit(60));
     body = `<div class="card"><p class="tiny muted" style="margin:0 0 8px">Escala de 1 a 5, donde 5 es el mejor estado en todas las columnas.</p><div class="tbl"><table class="wtab"><thead><tr><th>Fecha</th>${WK.map(([k]) => `<th class="n">${({ sueno: "Sueño", fatiga: "Energía", dolor: "Agujetas", estres: "Estrés", animo: "Ánimo", motivacion: "Ganas", articular: "Articul." })[k]}</th>`).join("")}<th class="n">Horas de sueño</th><th class="n">Pulso</th><th class="n">VFC</th><th>Molestia</th><th>Comentario</th></tr></thead><tbody>${wl.map(w => `<tr><td class="nw">${esc(fdate(w.fecha, { day: "numeric", month: "short" }))}</td>${WK.map(([k]) => `<td class="n">${w[k] ?? "—"}</td>`).join("")}<td class="n">${w.sueno_h ?? "—"}</td><td class="n">${w.fc ?? "—"}</td><td class="n">${w.hrv ?? "—"}</td><td>${esc(w.molestia_zona || "")}${w.molestia_0a10 != null ? " " + w.molestia_0a10 + "/10" : ""}</td><td class="tiny">${esc(w.comentario || "")}</td></tr>`).join("") || `<tr><td colspan="14" class="muted">Sin cuestionarios.</td></tr>`}</tbody></table></div></div>`;
@@ -4665,15 +4671,25 @@ async function tabRecup(c, part) {
   const W = [[28, "1 mes"], [42, "6 sem."], [84, "3 meses"], [120, "4 meses"]];
   const P = {
     win: `<div class="subtabs rwin">${W.map(([n, l]) => `<button data-act="rec-w" data-n="${n}" aria-current="${win === n}">${l}</button>`).join("")}</div>`,
-    al: al.length || ok.length ? `<div class="ralr">${al.map(a => `<div class="alr bad">⚠ ${esc(a)}</div>`).join("")}${ok.length ? `<details class="ralok"><summary>${al.length ? "" : "✓ Todo en orden · "}${ok.length} ${ok.length === 1 ? "indicador bien" : "indicadores bien"}</summary>${ok.map(a => `<div class="alr ok">✓ ${esc(a)}</div>`).join("")}</details>` : ""}</div>` : "",
-    hrv: `<div class="cols2">
-  <div class="card"><h2>HRV / VFC <small>ms</small></h2>${multiChart(days, [{ name: "Cada día", color: "#9cc3f5", v: hrv, line: false, dots: true }, { name: "Media 7 días", color: "#173f8a", v: hrv7, w: 2.6 }], { band, bandName: "Su rango normal", empty: "Sin datos de HRV" })}</div>
-  <div class="card"><h2>FC en reposo <small>lpm</small></h2>${multiChart(days, [{ name: "Cada día", color: "#f2a3a5", v: fc, line: false, dots: true }, { name: "Media 7 días", color: "#8c1d22", v: fc7, w: 2.6 }], { band: fcBase, bandName: "Su rango habitual", empty: "Sin datos de FC en reposo" })}</div>
-  <div class="card"><h2>Sueño <small>horas</small></h2>${multiChart(days, [{ name: "Horas", color: "#7c5cff", v: sh, dec: 1 }], { bars: true, ref: 7, refName: "7 h recomendadas", yMin: 0, yMax: Math.max(10, ...Object.values(sh)), dec: 1, empty: "Sin datos de sueño" })}</div></div>`,
-    bien: `<div class="cols2"><div class="card"><h2>Bienestar general <small>1–5</small></h2>${multiChart(days, [{ name: "Cada día", color: "#9ed6bb", v: wi, line: false, dots: true, dec: 2 }, { name: "Media 7 días", color: "#16603f", v: wi7, w: 2.6, dec: 2 }], { yMin: 1, yMax: 5, dec: 1, empty: "Sin cuestionarios" })}</div>
+    al: al.length || ok.length ? `<div class="ralr">${al.map(a => `<div class="alr bad">⚠ ${esc(a)}</div>`).join("")}</div>` : "",
+    vfc: `<div class="card"><h2>VFC <small>ms</small></h2>${multiChart(days, [{ name: "Cada día", color: "#9cc3f5", v: hrv, line: false, dots: true }, { name: "Media 7 días", color: "#173f8a", v: hrv7, w: 2.6 }], { band, bandName: "Su rango normal", empty: "Sin datos de VFC" })}</div>`,
+    pulso: `<div class="card"><h2>Pulso en reposo <small>lpm</small></h2>${multiChart(days, [{ name: "Cada día", color: "#f2a3a5", v: fc, line: false, dots: true }, { name: "Media 7 días", color: "#8c1d22", v: fc7, w: 2.6 }], { band: fcBase, bandName: "Su rango habitual", empty: "Sin datos de pulso en reposo" })}</div>`,
+    sueno: `<div class="card"><h2>Horas de sueño</h2>${multiChart(days, [{ name: "Horas", color: "#7c5cff", v: sh, dec: 1 }], { bars: true, ref: 7, refName: "7 h recomendadas", yMin: 0, yMax: Math.max(10, ...Object.values(sh)), dec: 1, empty: "Sin datos de sueño" })}</div>`,
+    mol: (() => { const ms = wl.filter(w => w.molestia_zona && days.includes(w.fecha)).reverse(); return `<div class="card"><h2>Molestias <small>${ms.length ? ms.length + " registro" + (ms.length > 1 ? "s" : "") : ""}</small></h2>${ms.length ? `<div class="rmol">${ms.map(m => `<div><span>${esc(cap(fdate(m.fecha, { weekday: "short", day: "numeric", month: "short" })))}</span><b>${esc(m.molestia_zona)}</b><em class="${num(m.molestia_0a10) >= 5 ? "bad-t" : num(m.molestia_0a10) >= 3 ? "warn-t" : ""}">${m.molestia_0a10 ?? "?"}/10</em></div>`).join("")}</div>` : `<div class="empty">No ha marcado molestias en este periodo.</div>`}</div>`; })(),
+    bien: `<div class="rstack"><div class="card"><h2>Bienestar general <small>1–5</small></h2>${multiChart(days, [{ name: "Cada día", color: "#9ed6bb", v: wi, line: false, dots: true, dec: 2 }, { name: "Media 7 días", color: "#16603f", v: wi7, w: 2.6, dec: 2 }], { yMin: 1, yMax: 5, dec: 1, empty: "Sin cuestionarios" })}</div>
   <div class="card"><h2>Cuestionario diario <small>${hd.length} días · 5 = mejor</small></h2>${heat}</div></div>`,
-    carga: `<div class="cols2"><div class="card"><h2>Carga interna <small>RPE × minutos</small></h2>${multiChart(days, [{ name: "Carga", color: "#f39c12", v: load }], { bars: true, yMin: 0, empty: "Hace falta que registre dureza y minutos al terminar los entrenos" })}<div class="kpis"><div class="kpi"><span>Carga 7 días</span><b>${fmt(sumR(t, 7), 0)}</b><em>UA</em></div><div class="kpi"><span>Media semanal</span><b>${fmt(sumR(t, 28) / 4, 0)}</b><em>UA</em></div></div></div>
+    carga: `<div class="rstack"><div class="card"><h2>Carga interna <small>RPE × minutos</small></h2>${multiChart(days, [{ name: "Carga", color: "#f39c12", v: load }], { bars: true, yMin: 0, empty: "Hace falta que registre dureza y minutos al terminar los entrenos" })}<div class="kpis"><div class="kpi"><span>Carga 7 días</span><b>${fmt(sumR(t, 7), 0)}</b><em>UA</em></div><div class="kpi"><span>Media semanal</span><b>${fmt(sumR(t, 28) / 4, 0)}</b><em>UA</em></div></div></div>
   <div class="card"><h2>Ratio agudo:crónico</h2>${days.filter(d => acwrE[d] != null).length >= 7 ? multiChart(days, [{ name: "Ratio (EWMA)", color: "#e8491a", v: acwrE, dec: 2, w: 2.4 }], { yMin: 0, yMax: 2.2, dec: 1, band: Object.fromEntries(days.map(d => [d, [0.8, 1.3]])), bandName: "Zona buena 0,8–1,3", ref: 1.5, refName: "Por encima, subida brusca", empty: "Aparece cuando lleve 3–4 semanas seguidas registrando dureza y minutos en sus entrenos" }) : `<div class="empty">Aparece cuando lleve unas 4 semanas seguidas registrando la dureza y los minutos de sus entrenos. Ahora hay pocos días con esos datos y la gráfica saldría a trozos.</div>`}</div></div>` };
+  { const T = (k, l, v, sub, st) => [k, l, v, sub, st];
+    const mol14 = wl.filter(w => w.molestia_zona && w.fecha >= addDays(t, -14)).slice(-1)[0];
+    const tl = [
+      T("bien", "Bienestar", w7 ? `${fmt(w7.v, 1)}<small>/5</small>` : "—", !w7 ? "sin cuestionarios" : w28 && w7.v < w28 - 0.4 ? "por debajo de lo suyo" : "en su línea", !w7 ? "" : w28 && w7.v < w28 - 0.4 ? "warn" : "ok"),
+      T("sueno", "Sueño", s7 != null ? `${fmt(s7, 1)} h` : "—", s7 == null ? "sin datos" : s7 < 7 ? `↓ ${fmt(7 - s7, 1)} h bajo 7 h` : "7 h o más", s7 == null ? "" : s7 < 7 ? "warn" : "ok"),
+      T("vfc", "VFC", h7 ? `${fmt(h7.v)} ms` : "—", !h7 ? "sin datos" : !band[h7.d] ? "faltan días para su rango" : h7.v < band[h7.d][0] ? "por debajo de su rango" : "en su rango", !h7 || !band[h7.d] ? "" : h7.v < band[h7.d][0] ? "warn" : "ok"),
+      T("pulso", "Pulso en reposo", f7 ? `${fmt(f7.v)} lpm` : "—", !f7 ? "sin datos" : !fcBase[f7.d] ? "faltan días para su rango" : f7.v > fcBase[f7.d][1] ? "más alto de lo normal" : "en su rango", !f7 || !fcBase[f7.d] ? "" : f7.v > fcBase[f7.d][1] ? "warn" : "ok"),
+      T("carga", "Carga", ac ? fmt(ac.v, 1) : sumR(t, 7) ? fmt(sumR(t, 7), 0) : "—", ac ? (ac.v > 1.5 ? "ratio con subida brusca" : ac.v < 0.8 ? "ratio por debajo de lo habitual" : "ratio en zona buena") : sumR(t, 7) ? "UA en 7 días" : "sin dureza registrada", ac ? (ac.v > 1.5 || ac.v < 0.8 ? "warn" : "ok") : ""),
+      T("mol", "Molestias", mol14 ? `${esc(mol14.molestia_zona)} ${mol14.molestia_0a10 ?? "?"}/10` : "Ninguna", mol14 ? esc(cap(relDay(mol14.fecha))) : "en 14 días", mol14 ? (num(mol14.molestia_0a10) >= 5 ? "bad" : "warn") : "ok")];
+    P.tiles = v => `<div class="rtiles">${tl.map(([k, l, val, sub, st]) => `<button class="rtile ${st}" data-act="evo-sw" data-c="recup" data-t="${k}" aria-pressed="${v === k}"><span class="rl">${l}<i>${st === "ok" ? "✓" : st ? "!" : ""}</i></span><b>${val}</b><em>${sub}</em></button>`).join("")}</div>`; }
   return P;
 }
 
@@ -5105,6 +5121,7 @@ document.addEventListener("click", async ev => {
       case "hday": { S.coach.hday = a.dataset.d; a.parentElement.querySelectorAll(".cxw").forEach(b => b.classList.toggle("sel", b === a)); const dd = $("#cx-dd"); if (dd && S.coach.hdet) dd.innerHTML = S.coach.hdet[a.dataset.d] || ""; break; }
       case "go-sem": { const d = a.dataset.d; S.coach.wk = monday(d); S.coach.wd = d; await cxGo("prog", "semana"); window.scrollTo(0, 0); break; }
       case "wday": { S.coach.wd = a.dataset.d; S.coach.keep = true; await cxGo(); break; }
+      case "cex": S.sub.cex = a.dataset.n; S.coach.keep = true; S.coach.sw = S.coach.sw || {}; S.coach.inPlace = true; viewCoachClient(S.coach.cid); break;
       case "wk-go": { S.coach.wk = a.dataset.w; S.coach.wd = null; await cxGo("prog", "semana"); break; }
       case "wk": { S.coach.wk = a.dataset.w; S.coach.wd = null; S.coach.keep = true; await cxGo(); break; }
       case "ses-mover": sesMover(a.dataset.id, false); break;
@@ -5318,7 +5335,7 @@ document.addEventListener("change", ev => {
   if (el.dataset && el.dataset.actChange === "msg-plant" && el.value) { const ta = el.form.querySelector('[name="detalle"]'); if (ta) ta.value = el.value; el.value = ""; }
   if (el.dataset && el.dataset.actChange === "pi-src") { const ed = $("#pi-ed"); if (ed) ed.hidden = !!el.value; }
   if (el.id === "ex-sel") { S.sub.ex = el.value; viewProgreso(true); }
-  if (el.id === "cex-sel") { S.sub.cex = el.value; refreshClient(); }
+  if (el.id === "cex-sel" && el.value) { S.sub.cex = el.value; S.coach.keep = true; refreshClient(); }
   if (el.id === "wt-tipo") { $("#wt-ed").innerHTML = wEditor({}, el.value); }
   if (el.dataset && el.dataset.prog === "semanas" && S.sub.prog) renderProgram($("#f-prog").dataset.id);
 });
