@@ -2375,3 +2375,12 @@ table .chip{white-space:nowrap}
 details.evc>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between}details.evc>summary::-webkit-details-marker{display:none}
 details.evc>summary h2{margin:0}details.evc[open]>summary{margin-bottom:10px}details.evc[open]>summary .wxchev{transform:rotate(-135deg);margin-bottom:-4px}
 .rwin{margin-bottom:10px}
+/* Historia de cierre (3/12) */
+.stori{padding:12px 14px}.stori>summary{cursor:pointer}.stori .opa{margin-top:8px}
+.stc{display:flex;flex-direction:column;gap:8px}
+.stci{display:grid;grid-template-columns:20px 1fr;gap:4px 10px;align-items:start;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer}
+.stci input{margin:3px 0 0;accent-color:var(--accent)}.stci span{font-size:15px;font-weight:600;line-height:1.35}.stci em{grid-column:2;font-style:normal;font-size:12px;color:var(--muted)}
+.stci:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.stok{display:flex;gap:10px;align-items:center;padding:12px;border:1.5px solid var(--line);border-radius:12px;font-weight:600;cursor:pointer}.stok input{width:20px;height:20px;accent-color:var(--accent)}
+.stok:has(input:checked){border-color:#2b9a4f;background:#e2f2e6}
+.stexp{display:flex;flex-direction:column;gap:10px}.stexp[aria-disabled="true"]{opacity:.4}.stexp[aria-disabled="true"] a{pointer-events:none}

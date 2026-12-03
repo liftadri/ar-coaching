@@ -960,48 +960,105 @@ function opCopy(id) {
   const txt = opTextos(o.e, o.r).map(x => `${x.p}\n${x.v}`).join("\n\n") + (nps != null ? `\n\nMe recomendaría con un ${nps} de 10` : "") + `\n\n${o.r.permiso === "no" ? (o.c ? o.c.nombre : "Cliente") + " (no autoriza a publicarlo)" : opAutor(o.r, o.c)}`;
   (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast("Texto copiado"), () => toast("No se pudo copiar"));
 }
-function openOpStory(id, k) {
-  const o = opFind(id); if (!o) return; const xs = opTextos(o.e, o.r); if (!xs.length) return;
-  const sel = k != null ? +k : xs.map((x, i) => [x.tipo === "texto" ? x.v.length : 0, i]).sort((a, b) => b[0] - a[0])[0][1];
-  S.opStory = { id, k: sel };
-  sheet(`<h2>Crear historia</h2><p class="tiny muted" style="margin:-4px 0 0">Elige qué frase sale. ${o.r.permiso === "anonimo" ? "Sin su nombre, como pidió." : "Con su nombre, como autorizó."}</p>
-  <div class="opsel">${xs.map((x, i) => `<button type="button" class="opsi" data-act="op-story-k" data-id="${esc(id)}" data-k="${i}" aria-pressed="${i === sel}"><span class="tiny muted">${esc(x.p)}</span>${esc(x.v.length > 140 ? x.v.slice(0, 139) + "…" : x.v)}</button>`).join("")}</div>
-  <div id="op-prev" class="empty">Preparando la imagen…</div>`);
-  opStoryRender();
+/* ===== Historia de cierre de bloque: elegir frase → vista previa → aprobación → exportar (3/12/2026) ===== */
+// Solo ortografía, tildes, puntuación y mayúsculas: no cambia palabras ni ideas
+const OP_TILDE = { mas: "más", tambien: "también", despues: "después", facil: "fácil", dificil: "difícil", rapido: "rápido", rapida: "rápida", musculo: "músculo", musculos: "músculos", energia: "energía", dia: "día", dias: "días", asi: "así", aqui: "aquí", ahi: "ahí", ademas: "además", ultimo: "último", ultima: "última", ultimos: "últimos", ultimas: "últimas", tecnica: "técnica", progresion: "progresión", sesion: "sesión", motivacion: "motivación", alimentacion: "alimentación", recuperacion: "recuperación", nutricion: "nutrición", atencion: "atención", comunicacion: "comunicación", fisico: "físico", fisica: "física", fisicamente: "físicamente", habitos: "hábitos", habito: "hábito", segun: "según", ningun: "ningún", algun: "algún", increible: "increíble", increibles: "increíbles", util: "útil", utiles: "útiles", comodo: "cómodo", comoda: "cómoda", exito: "éxito", record: "récord", records: "récords", metodo: "método", basico: "básico", maximo: "máximo", minimo: "mínimo", buenisimo: "buenísimo", buenisima: "buenísima", muchisimo: "muchísimo", muchisima: "muchísima", muchisimos: "muchísimos", muchisimas: "muchísimas", sentia: "sentía", podia: "podía", tenia: "tenía", queria: "quería", todavia: "todavía", mejoria: "mejoría", estetica: "estética", estetico: "estético", facilmente: "fácilmente", rapidamente: "rápidamente", practicamente: "prácticamente", animica: "anímica", animicamente: "anímicamente", cansancio: "cansancio", jamas: "jamás" };
+const OP_SIG = { bjj: "BJJ", mma: "MMA", rm: "RM", hiit: "HIIT", crossfit: "CrossFit" };
+const OP_ABR = { q: "que", k: "que", xq: "porque", pq: "porque", tb: "también", tmb: "también", tbn: "también" };
+function opFix(t) {
+  let s = String(t || "").replace(/\s+/g, " ").trim();
+  s = s.replace(/[A-Za-zÀ-ÿñÑ]+/g, w => { const l = w.toLowerCase(); if (OP_SIG[l]) return OP_SIG[l]; const r = OP_TILDE[l] || OP_ABR[l]; if (!r) return w; return w[0] !== w[0].toLowerCase() ? r[0].toUpperCase() + r.slice(1) : r; });
+  s = s.replace(/\s+([,.;:!?…])/g, "$1").replace(/([,;:])(?=[A-Za-zÀ-ÿ¿¡])/g, "$1 ").replace(/([.!?…])(?=[A-Za-zÀ-ÿ¿¡])/g, "$1 ");
+  s = s.replace(/\.{3,}/g, "…").replace(/\.{2}/g, ".").replace(/!{2,}/g, "!").replace(/\?{2,}/g, "?");
+  s = s.replace(/(^|[.!?…]\s+)([^¿¡.!?…]+)\?/g, (m, a, b) => /^[¿]/.test(b) ? m : a + "¿" + b + "?").replace(/(^|[.!?…]\s+)([^¿¡.!?…]+)!/g, (m, a, b) => /^[¡]/.test(b) ? m : a + "¡" + b + "!");
+  s = s.replace(/(^|[.!?…]\s+[¿¡]?)([a-zà-ÿñ])/g, (m, a, b) => a + b.toUpperCase()).replace(/^([¿¡]?)([a-zà-ÿñ])/, (m, a, b) => a + b.toUpperCase());
+  s = s.replace(/^[\s"'«“”]+|[\s"'«»“”]+$/g, "").replace(/[.,;:]+$/, "");
+  return s;
 }
+const OP_POS = /(\d|kg|kilo|fuerza|fuerte|progres|mejor|cambi|not[oaé]|notado|siento|sentido|energ|confian|ganas|disfrut|motiv|técnica|tecnica|récord|record|marca|músculo|musculo|masa|bajad|perdid|ganad|dolor|lesi|constan|disciplin|resultado|aprend|segur|cuerpo|rendi|bjj|combate|sentadilla|press|peso muerto|dominad|nunca|por fin|antes|ahora|cansad|ágil|agil|movilidad|aguant)/gi;
+const OP_GEN = /^(todo bien|muy bien|bien|nada|ninguna?|no sé|no se|todo|perfecto|genial|nada que mejorar|sin quejas)[\s.!]*$/i;
+function opCands(e, r) {
+  const frag = [];
+  opTextos(e, r).filter(x => x.tipo === "texto").forEach(x => String(x.v).split(/(?<=[.!?…])\s+|\n+/).forEach(sn => {
+    sn = sn.trim(); if (!sn) return; frag.push(sn);
+    const parts = sn.split(/,\s*|;\s*|\s+(?=pero\s)/i);
+    if (parts.length > 1) for (let i = 0; i < parts.length; i++) { let acc = ""; for (let j = i; j < parts.length; j++) { acc = acc ? acc + ", " + parts[j] : parts[j]; if (acc.length > 110) break; if (j > i || i > 0) frag.push(acc); } }
+  }));
+  const sc = f => { const m = (f.match(OP_POS) || []).length; let s = Math.min(m, 4) * 2; if (/\b(me|mi|he|estoy|siento|noto|veo)\b/i.test(f)) s += 1; if (/^(pero|y|que|porque|aunque)\b/i.test(f)) s -= 2; if (/\b(todo bien|bien en general)\b/i.test(f) && m < 2) s -= 3; return s; };
+  const out = frag.map(f => opFix(String(f).trim().replace(/^(además|ademas|y|pero|también|tambien|porque|aunque|que)[,\s]+/i, ""))).filter(f => f.length >= 40 && f.length <= 110 && !OP_GEN.test(f)).map(f => ({ f, s: sc(f) })).filter(o => o.s >= 2)
+    .sort((a, b) => b.s - a.s || Math.abs(80 - a.f.length) - Math.abs(80 - b.f.length));
+  const res = []; for (const o of out) { const k = o.f.toLowerCase(); if (res.some(x => x.toLowerCase().includes(k) || k.includes(x.toLowerCase()))) continue; res.push(o.f); if (res.length === 3) break; }
+  return res;
+}
+function openOpStory(id) {
+  const o = opFind(id); if (!o) return; const xs = opTextos(o.e, o.r); const cs = opCands(o.e, o.r);
+  S.opStory = { id, cs, frase: cs[0] || "" };
+  const orig = `<details class="card stori" open><summary><b>Lo que escribió</b></summary>${xs.map(x => `<div class="opa"><span class="tiny muted">${esc(x.p)}</span><p>${esc(x.v)}</p></div>`).join("") || `<p class="small muted">No escribió texto para publicar.</p>`}</details>`;
+  if (!cs.length) { sheet(`<h2>Crear historia</h2>${orig}<div class="cxav" style="font-size:14px">Sus respuestas no dan para una buena frase: son muy cortas, genéricas o no hablan de un resultado ni de cómo se siente. No se genera la historia.</div><button type="button" class="btn ghost block" data-act="close">Cerrar</button>`); return; }
+  sheet(`<h2>Crear historia</h2><p class="tiny muted" style="margin:-4px 0 0">Paso 1 de 2 · Elige la frase. ${o.r.permiso === "anonimo" ? "Sale sin su nombre, como pidió." : "Sale con su nombre, como autorizó."}</p>${orig}
+  <div class="stc" role="radiogroup" aria-label="Frases propuestas">${cs.map((f, i) => `<label class="stci"><input type="radio" name="stc" value="${i}"${i === 0 ? " checked" : ""}><span>«${esc(f)}»</span><em>${f.length} caracteres</em></label>`).join("")}</div>
+  <div class="f"><label for="st-frase">Frase final <span class="tiny muted">(puedes editarla)</span></label><textarea id="st-frase" rows="3" maxlength="140">${esc(cs[0])}</textarea><span id="st-n" class="tiny muted">${cs[0].length} caracteres · entre 40 y 110</span></div>
+  <div class="row" style="gap:8px"><button type="button" class="btn ghost grow" data-act="close">Descartar todas</button><button type="button" class="btn pri grow" data-act="st-prev">Ver vista previa</button></div>`);
+}
+function stFraseSync() { const ta = $("#st-frase"), n = $("#st-n"); if (!ta || !n) return; const l = ta.value.trim().length; n.textContent = `${l} caracteres · entre 40 y 110`; n.classList.toggle("warn-t", l < 40 || l > 110); }
+const loadImg = src => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = src; });
 async function opStoryImage(o, txt) {
   const W = 1080, H = 1920; const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
-  await document.fonts.ready.catch(() => { });
-  const F = (w, sz) => `${w} ${sz}px Geist, system-ui, sans-serif`;
-  const g = x.createRadialGradient(W, 0, 0, W, 0, 1700); g.addColorStop(0, "#6a2a12"); g.addColorStop(.55, "#1d1a1a"); g.addColorStop(1, "#141518"); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  const M = 110; const maxW = W - M * 2;
-  const wrap = (t, sz, w) => { x.font = F(w, sz); const out = []; String(t).split(/\n+/).forEach(par => { let line = ""; par.split(/\s+/).forEach(word => { const tst = line ? line + " " + word : word; if (x.measureText(tst).width > maxW && line) { out.push(line); line = word; } else line = tst; }); if (line) out.push(line); }); return out; };
-  // tamaño de letra que encaje
-  let sz = 76, lines; for (; sz >= 40; sz -= 4) { lines = wrap(txt, sz, 700); if (lines.length * sz * 1.28 <= 860) break; }
-  if (lines.length * sz * 1.28 > 860) { const keep = Math.floor(860 / (sz * 1.28)); lines = lines.slice(0, keep); lines[keep - 1] = lines[keep - 1].replace(/\s*\S*$/, "") + "…"; }
-  const lh = sz * 1.28, blockH = lines.length * lh; const top = Math.max(520, (H - blockH) / 2 - 40);
+  await document.fonts.ready.catch(() => { }); const logo = await loadImg("logo-color.png").catch(() => null);
+  const F = (w, sz) => `${w} ${sz}px Geist, system-ui, sans-serif`; const OR = "#ff7a3d", RED = "#e8491a";
+  x.fillStyle = "#17181b"; x.fillRect(0, 0, W, H);
+  const g = x.createRadialGradient(W, 0, 0, W, 0, 1400); g.addColorStop(0, "rgba(140,52,24,.75)"); g.addColorStop(.6, "rgba(40,24,20,.25)"); g.addColorStop(1, "rgba(23,24,27,0)"); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  if (logo) { x.save(); x.globalAlpha = .06; x.drawImage(logo, 400, 1020, 960, 960 * logo.height / logo.width); x.restore(); x.drawImage(logo, 80, 150, 52, 52 * logo.height / logo.width); }
+  const sp = (t, X, Y, s, al) => { let w = 0; for (const ch of t) w += x.measureText(ch).width + s; w -= s; let cx = al === "center" ? X - w / 2 : X; x.textAlign = "left"; for (const ch of t) { x.fillText(ch, cx, Y); cx += x.measureText(ch).width + s; } };
   x.textBaseline = "alphabetic"; x.textAlign = "left";
-  x.font = F(600, 32); x.fillStyle = "#ff7a3d"; x.fillText("Lo que dicen mis clientes", M, top - 250);
-  x.font = F(800, 220); x.fillStyle = "rgba(255,122,61,.9)"; x.fillText("“", M - 12, top + 20);
-  x.font = F(700, sz); x.fillStyle = "#fff"; lines.forEach((l, i) => x.fillText(l, M, top + 40 + i * lh));
-  const yA = top + 40 + blockH + 50; x.fillStyle = "#ff7a3d"; x.fillRect(M, yA, 64, 6);
-  x.font = F(600, 38); x.fillStyle = "#fff"; x.fillText(opAutor(o.r, o.c), M, yA + 70);
-  const nps = opNps(o.e, o.r); if (nps != null && nps >= 9) { x.font = F(500, 30); x.fillStyle = "rgba(255,255,255,.7)"; x.fillText(`Me recomendaría con un ${nps} de 10`, M, yA + 120); }
-  x.fillStyle = "rgba(255,255,255,.3)"; x.fillRect(M, H - 330, W - M * 2, 2);
-  x.font = F(600, 32); x.fillStyle = "#fff"; x.textAlign = "right"; x.fillText(IG, W - M, H - 270); x.textAlign = "left"; x.fillStyle = "rgba(255,255,255,.7)"; x.fillText("Asesorías online", M, H - 270);
+  x.font = F(500, 28); x.fillStyle = "#fff"; x.fillText(IG, 146, 186);
+  // frase
+  let maxW = W - 113 - 110; const wrap = sz => { x.font = F(700, sz); const out = []; let line = ""; String(txt).split(/\s+/).forEach(wd => { const tst = line ? line + " " + wd : wd; if (x.measureText(tst).width > maxW && line) { out.push(line); line = wd; } else line = tst; }); if (line) out.push(line); return out; };
+  let sz = 64, lines; for (; sz >= 44; sz -= 2) { lines = wrap(sz); if (lines.length <= 4) break; }
+  for (let k = 0; k < 6 && lines.length > 1 && lines[lines.length - 1].split(" ").length < 2; k++) { maxW *= .92; const n = wrap(sz); if (n.length > 4) break; lines = n; }
+  const lh = sz * 1.2, y0 = 560;
+  x.font = F(700, 25); x.fillStyle = OR; sp(o.eyebrow, 113, y0, 7);
+  x.font = F(800, 150); x.fillStyle = OR; x.fillText("“", 106, y0 + 160);
+  const yq = y0 + 200; x.font = F(700, sz); x.fillStyle = "#fff"; lines.forEach((l, i) => x.fillText(l, 113, yq + i * lh));
+  const yEnd = yq + (lines.length - 1) * lh + sz * .32; x.fillStyle = RED; x.fillRect(80, y0 - 22, 6, yEnd - y0 + 22);
+  let y = yEnd + 86; x.font = F(700, 34); x.fillStyle = "#fff"; x.fillText(o.nom, 113, y);
+  if (o.desde) { x.font = F(400, 26); x.fillStyle = "rgba(255,255,255,.72)"; x.fillText(o.desde, 113, y + 42); }
+  if (o.nps != null && o.nps >= 9) {
+    const t = y + 100, bh = 190; x.fillStyle = "rgba(0,0,0,.22)"; x.strokeStyle = "rgba(255,255,255,.18)"; x.lineWidth = 2; x.beginPath(); x.roundRect(80, t, 920, bh, 24); x.fill(); x.stroke();
+    x.font = F(700, 20); x.fillStyle = "rgba(255,255,255,.78)"; sp("ME RECOMENDARÍA CON UN", 117, t + 52, 6);
+    x.font = F(800, 100); x.fillStyle = OR; x.fillText(String(o.nps), 112, t + 150); const nw = x.measureText(String(o.nps)).width; x.font = F(600, 36); x.fillStyle = "#fff"; x.fillText("/ 10", 112 + nw + 12, t + 150);
+    for (let i = 0; i < 10; i++) { x.fillStyle = i < o.nps ? RED : "rgba(255,255,255,.14)"; x.fillRect(460 + i * 52, t + 105, 42, 9); }
+  }
+  x.fillStyle = "rgba(255,255,255,.22)"; x.fillRect(80, 1600, 920, 2); x.fillStyle = RED; x.fillRect(80, 1599, 120, 4);
+  x.font = F(500, 30); x.fillStyle = "#fff"; x.fillText("Asesorías online", 80, 1662);
+  x.font = F(400, 22); x.fillStyle = "rgba(255,255,255,.72)"; x.fillText("Plan individual y seguimiento semanal", 80, 1696);
+  x.fillStyle = RED; x.beginPath(); x.roundRect(730, 1638, 270, 50, 25); x.fill(); x.font = F(700, 19); x.fillStyle = "#fff"; sp("ENLACE EN LA BIO", 865, 1670, 4.5, "center");
   return await new Promise(ok => c.toBlob(b => ok(b), "image/jpeg", .92));
 }
-async function opStoryRender() {
-  const st = S.opStory; const o = st && opFind(st.id); if (!o) return; const tok = st.tok = (st.tok || 0) + 1 + Math.random(); const xs = opTextos(o.e, o.r); const sel = xs[st.k] || xs[0];
+function opStoryMeta(o) {
+  const pl = S.coach.pl || {}; const bl = pl.bloques || []; const i = bl.findIndex(b => String(b.id) === String(o.e.bloque_id));
+  const nom = o.r.permiso === "nombre" && o.c ? (o.c.nombre || "").split(" ")[0] : "Cliente";
+  return { ...o, eyebrow: i >= 0 ? `FIN DE MESOCICLO ${i + 1}` : "FIN DE MESOCICLO", nom, desde: cap(opMeses(o.c)), nps: opNps(o.e, o.r) };
+}
+async function opStoryPreview() {
+  const st = S.opStory; const o = st && opFind(st.id); if (!o) return; const ta = $("#st-frase"); const f = opFix(ta ? ta.value : st.frase);
+  if (f.length < 20) { toast("La frase es demasiado corta"); return; } st.frase = f;
+  sheet(`<h2>Crear historia</h2><p class="tiny muted" style="margin:-4px 0 0">Paso 2 de 2 · Revisa la vista previa</p><div id="op-prev" class="empty">Preparando la imagen…</div>`);
   try {
-    const blob = await opStoryImage(o, sel.tipo === "palabra" ? sel.v : sel.v); const f = new File([blob], "opinion-liftadri.jpg", { type: "image/jpeg" });
-    if (S.shareUrl) URL.revokeObjectURL(S.shareUrl); const url = S.shareUrl = URL.createObjectURL(blob); S.shareFile = f; const can = !!(navigator.canShare && navigator.canShare({ files: [f] }));
-    const box = $("#op-prev"); if (!box || S.opStory !== st || st.tok !== tok) return;
-    box.outerHTML = `<div id="op-prev" style="display:flex;flex-direction:column;gap:10px"><img class="shprev" src="${url}" alt="Vista previa de la historia con la opinión">
-    ${can ? `<button type="button" class="btn pri block" data-act="sh-compartir">Subir a mi historia</button>` : ""}<a class="btn ${can ? "" : "pri "}block" href="${url}" download="opinion-liftadri.jpg">Guardar en mi galería</a><button type="button" class="btn ghost block" data-act="close">Cerrar</button></div>`;
-    if (!o.r.publicada) { o.r.publicada = true; q(sb.from("encuesta_respuestas").update({ publicada: true }).eq("id", o.r.id)).catch(() => { }); }
+    const blob = await opStoryImage(opStoryMeta(o), f); const file = new File([blob], "cierre-liftadri.jpg", { type: "image/jpeg" });
+    if (S.shareUrl) URL.revokeObjectURL(S.shareUrl); const url = S.shareUrl = URL.createObjectURL(blob); S.shareFile = file; const can = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+    const box = $("#op-prev"); if (!box || S.opStory !== st) return;
+    box.outerHTML = `<div id="op-prev" style="display:flex;flex-direction:column;gap:10px"><img class="shprev" src="${url}" alt="Vista previa de la historia">
+    <label class="stok"><input type="checkbox" id="st-ok"><span>El cliente ha aprobado la frase</span></label>
+    <div id="st-exp" class="stexp" aria-disabled="true">${can ? `<button type="button" class="btn pri block opexp" data-act="sh-compartir" disabled>Subir a mi historia</button>` : ""}<a class="btn ${can ? "" : "pri "}block opexp" href="${url}" download="cierre-liftadri.jpg" tabindex="-1">Guardar en mi galería</a></div>
+    <button type="button" class="btn ghost block" data-act="op-story" data-id="${esc(st.id)}">Cambiar la frase</button></div>`;
   } catch (e) { toast(errMsg(e)); }
 }
+document.addEventListener("change", e => { if (e.target && e.target.id === "st-ok") { const on = e.target.checked, b = $("#st-exp"); if (!b) return; b.setAttribute("aria-disabled", String(!on)); b.querySelectorAll("button").forEach(x => x.disabled = !on); b.querySelectorAll("a").forEach(a => a.tabIndex = on ? 0 : -1); }
+  if (e.target && e.target.name === "stc") { const ta = $("#st-frase"); if (ta && S.opStory) { ta.value = S.opStory.cs[+e.target.value] || ""; stFraseSync(); } } });
+document.addEventListener("input", e => { if (e.target && e.target.id === "st-frase") stFraseSync(); });
+document.addEventListener("click", e => { const a = e.target.closest && e.target.closest(".opexp"); if (!a) return; const b = $("#st-exp"); if (b && b.getAttribute("aria-disabled") === "true") { e.preventDefault(); e.stopPropagation(); toast("Marca antes que el cliente ha aprobado la frase"); return; }
+  const o = S.opStory && opFind(S.opStory.id); if (o && !o.r.publicada) { o.r.publicada = true; q(sb.from("encuesta_respuestas").update({ publicada: true }).eq("id", o.r.id)).catch(() => { }); } }, true);
 
 /* ================= Hábitos diarios con racha ================= */
 const habId = t => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "habito";
@@ -5085,7 +5142,7 @@ document.addEventListener("click", async ev => {
       case "op-close": if (!confirm("¿Cerrarlo? Ya no podrá responder.")) break; try { await q(sb.from("encuestas").update({ cerrada: true }).eq("id", id)); toast("Cerrado"); S.coach.keep = true; route(); } catch (e) { toast(errMsg(e)); } break;
       case "op-copy": opCopy(id); break;
       case "op-story": openOpStory(id); break;
-      case "op-story-k": S.opStory = { id, k: +a.dataset.k }; document.querySelectorAll(".opsi").forEach(b => b.setAttribute("aria-pressed", String(b === a))); { const pv = $("#op-prev"); if (pv) pv.outerHTML = `<div id="op-prev" class="empty">Preparando la imagen…</div>`; } opStoryRender(); break;
+      case "st-prev": opStoryPreview(); break;
       case "post-edit": a.closest("details") && a.closest("details").removeAttribute("open"); openPostForm(id); break;
       case "post-pin": { const p = (await q(sb.from("posts").select("fijado").eq("id", id).limit(1)))[0]; await q(sb.from("posts").update({ fijado: !p.fijado }).eq("id", id)); toast(p.fijado ? "Quitado de fijados" : "Fijado arriba"); route(); break; }
       case "post-hide": { const p = (await q(sb.from("posts").select("publicado").eq("id", id).limit(1)))[0]; await q(sb.from("posts").update({ publicado: !p.publicado }).eq("id", id)); toast(p.publicado ? "Oculto para los clientes" : "Visible otra vez"); route(); break; }
