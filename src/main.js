@@ -1601,15 +1601,30 @@ async function shareImage(file, est = "clasico") {
   cover(x);
   await document.fonts.ready.catch(() => { });
   const F = (w, sz) => `${w} ${sz}px Geist, system-ui, sans-serif`;
-  const t = String(d.titulo || "Entreno"); const tit = t.length > 22 ? t.slice(0, 21) + "…" : t;
+  const t = String(d.titulo || "Entreno").replace(/\s+/g, " ").trim();
   const st = shareStats(d);
   const M = 96, BOT = H - 330; // márgenes: fuera de las zonas que tapa Instagram
   const fade = (h, a) => { const g = x.createLinearGradient(0, H - h, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(.5, `rgba(0,0,0,${a * .6})`); g.addColorStop(1, `rgba(0,0,0,${a})`); x.fillStyle = g; x.fillRect(0, H - h, W, h); };
   x.textBaseline = "alphabetic";
   {
     fade(900, .72); x.textAlign = "left"; x.shadowColor = "rgba(0,0,0,.3)"; x.shadowBlur = 10;
-    x.font = F(600, 32); x.fillStyle = "#ff7a3d"; x.fillText("Entreno completado", M, BOT - 250);
-    x.font = F(800, 92); x.fillStyle = "#fff"; x.fillText(tit, M, BOT - 160);
+    // Título que se ajusta al ancho: tamaño normal si cabe; si no, más pequeño; si aun así no cabe, en dos líneas (y «…» solo si no hay otra)
+    const maxW = W - M * 2, wid = (s, sz) => { x.font = F(800, sz); return x.measureText(s).width; };
+    let sz = 92, lines = [t];
+    while (sz > 64 && wid(t, sz) > maxW) sz -= 2;
+    if (wid(t, sz) > maxW) {
+      const two = s2 => { const ws = t.split(" "); let best = null; for (let i = 1; i < ws.length; i++) { const a = ws.slice(0, i).join(" "), b = ws.slice(i).join(" "); const m = Math.max(wid(a, s2), wid(b, s2)); if (!best || m < best.m) best = { a, b, m }; } return best; };
+      // Si el nombre trae « · », se corta ahí (sin dejar el punto colgando); si no, por la palabra que deja las dos líneas más parejas
+      const cut = t.split(/\s+[·|\-–—]\s+/); let byDot = null;
+      if (cut.length > 1) { let best = null; for (let i = 1; i < cut.length; i++) { const a = cut.slice(0, i).join(" · "), b = cut.slice(i).join(" · "); const m = Math.max(wid(a, 76), wid(b, 76)); if (!best || m < best.m) best = { a, b, m }; } byDot = best; }
+      sz = 76; if (byDot) { while (sz > 52 && Math.max(wid(byDot.a, sz), wid(byDot.b, sz)) > maxW) sz -= 2; }
+      if (byDot && Math.max(wid(byDot.a, sz), wid(byDot.b, sz)) <= maxW) lines = [byDot.a, byDot.b];
+      else { sz = 76; let b2 = two(sz); while (sz > 52 && (!b2 || b2.m > maxW)) { sz -= 2; b2 = two(sz); } if (b2) lines = [b2.a, b2.b]; }
+      lines = lines.map(l => { if (wid(l, sz) <= maxW) return l; let c = l; while (c.length > 1 && wid(c + "…", sz) > maxW) c = c.slice(0, -1); return c.trimEnd() + "…"; });
+    }
+    const lh = Math.round(sz * 1.08), yT = BOT - 160, up = (lines.length - 1) * lh;
+    x.font = F(600, 32); x.fillStyle = "#ff7a3d"; x.fillText("Entreno completado", M, BOT - 160 - Math.max(90, sz) - up);
+    x.font = F(800, sz); x.fillStyle = "#fff"; lines.forEach((l, i) => x.fillText(l, M, yT - up + i * lh));
     const ws = st.map(([v, l]) => { x.font = F(750, 54); const a1 = x.measureText(v).width; x.font = F(500, 26); return Math.max(a1, x.measureText(l).width, 90); });
     const gap = Math.max(36, Math.min(72, (W - M * 2 - ws.reduce((a, b) => a + b, 0)) / Math.max(1, st.length - 1)));
     let sx = M; st.forEach(([v, l], k) => { x.font = F(750, 54); x.fillStyle = /^Récord/.test(l) ? "#ff7a3d" : "#fff"; x.fillText(v, sx, BOT - 40); x.font = F(500, 26); x.fillStyle = "rgba(255,255,255,.7)"; x.fillText(l, sx, BOT); sx += ws[k] + gap; });
