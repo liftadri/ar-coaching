@@ -1384,6 +1384,8 @@ const txtParas = (t, larga = 90) => String(t || "").trim().split(/\n\s*\n/).map(
 const notasHtml = (t, larga) => txtParas(t, larga).map(({ head, ls }) => `<p${head ? ' class="ntp"' : ""}>${head ? `<b>${esc(head)}</b>` : ""}${esc(ls.join("\n"))}</p>`).join("");
 // Ejercicios de test: se marcan muy visibles para que el cliente llegue preparado
 const esTestEj = e => !!e && (e.test === true || /^\s*test\b/i.test(String(e.notas || "")) || /\btest\b/i.test(String(e.bloque || "")) || /^\s*test\b/i.test(String(e.nombre || "")));
+// Sin RIR ni RPE: series al máximo de reps (AMRAP) y cualquier serie de un test (se mide, no se entrena). Solo kilos, reps y, si toca, velocidad
+const sinEsfuerzo = (x, e) => (x && x.tipo === "amrap") || esTestEj(e);
 const testsDe = c => ((c && c.ejercicios) || []).filter(esTestEj);
 const sinTest = t => String(t || "").replace(/^\s*test\b\s*[:.\-–]?\s*/i, "");
 const TEST_BADGE = `<span class="tstb">🎯 TEST</span>`;
@@ -1467,7 +1469,7 @@ async function viewWorkout(id) {
     const pg = progTxt(e.prog, pk); const mk = exMarks(e.nombre, wo, prev); const rs = restSecs(e.descanso);
     const nd = n ? Array.from({ length: n }, (_, si) => (draft[`${ei}-${si}`] || {}).ok ? 1 : 0).reduce((a, b) => a + b, 0) : ((draft[`${ei}-done`] || {}).hecho ? 1 : 0);
     return `<div class="ex wx" data-rest="${rs}" data-exn="${esc(e.nombre)}">${exHead(e, metaOf(e), pg, n || 1, nd, ei === S.wkOpen)}${n ? mk.html : ""}
-    ${n ? `<div class="seth"><span></span><span>Kg</span><span>Reps</span><span>RIR</span><span></span></div><div class="sets">${Array.from({ length: n }, (_, si) => { const k = `${ei}-${si}`; const dv = draft[k] || {}; const pv = prev && prev.s[si]; return `<div class="set${si < aproxOf(e.sxr) ? " t-aprox" : ""}${dv.ok ? " done" : ""}" data-k="${k}"><span class="n">${si + 1}</span><input inputmode="decimal" aria-label="Kilos serie ${si + 1}" data-k="${k}" data-f="kg" value="${esc(dv.kg ?? "")}" placeholder="${esc(pg && pg.kg != null ? pg.kg : pv && pv.kg != null ? pv.kg : "–")}"><input inputmode="numeric" aria-label="Repeticiones serie ${si + 1}" data-k="${k}" data-f="reps" value="${esc(dv.reps ?? "")}" placeholder="${esc(pv && pv.reps != null ? pv.reps : "–")}"><input inputmode="numeric" aria-label="Repeticiones que te quedaban serie ${si + 1}" data-k="${k}" data-f="rir" value="${esc(dv.rir ?? "")}" placeholder="${esc(pv && pv.rir != null ? pv.rir : "–")}">${okBtn(k, dv.ok)}</div>`; }).join("")}</div>`
+    ${n ? `<div class="seth"><span></span><span>Kg</span><span>Reps</span><span>${esTestEj(e) ? "" : "RIR"}</span><span></span></div><div class="sets">${Array.from({ length: n }, (_, si) => { const k = `${ei}-${si}`; const dv = draft[k] || {}; const pv = prev && prev.s[si]; return `<div class="set${si < aproxOf(e.sxr) ? " t-aprox" : ""}${dv.ok ? " done" : ""}" data-k="${k}"><span class="n">${si + 1}</span><input inputmode="decimal" aria-label="Kilos serie ${si + 1}" data-k="${k}" data-f="kg" value="${esc(dv.kg ?? "")}" placeholder="${esc(pg && pg.kg != null ? pg.kg : pv && pv.kg != null ? pv.kg : "–")}"><input inputmode="numeric" aria-label="Repeticiones serie ${si + 1}" data-k="${k}" data-f="reps" value="${esc(dv.reps ?? "")}" placeholder="${esc(pv && pv.reps != null ? pv.reps : "–")}">${esTestEj(e) ? "<span></span>" : `<input inputmode="numeric" aria-label="Repeticiones que te quedaban serie ${si + 1}" data-k="${k}" data-f="rir" value="${esc(dv.rir ?? "")}" placeholder="${esc(pv && pv.rir != null ? pv.rir : "–")}">`}${okBtn(k, dv.ok)}</div>`; }).join("")}</div>`
       : `<label class="wxdone"><input type="checkbox" data-k="${ei}-done" data-f="hecho" ${draft[`${ei}-done`] && draft[`${ei}-done`].hecho ? "checked" : ""}><span>Hecho</span></label>`}</div>`;
   };
   shell(a.titulo, `
@@ -1737,8 +1739,8 @@ function presClient(e, ei, prev, draft, wo) {
     let kgPh = x.kg || (cols.includes("pct") && x.pct && rm ? fmt(r125(rm * x.pct / 100)) : "") || (pv && pv.kg != null ? pv.kg : "kg");
     const top = (x.tipo === "backoff" && topI >= 0 && x.rel ? ` data-rel="${esc(x.rel)}" data-ei="${ei}"` : "") + (x.kg || (cols.includes("pct") && x.pct && rm) || (x.tipo === "backoff" && x.rel) ? " data-plan" : "");
     const inp = (f, ph, mode = "decimal", extra = "") => `<label><span>${ph}</span><input inputmode="${mode}" data-k="${k}" data-f="${f}" value="${esc(dv[f] ?? "")}" placeholder="${esc(f === "kg" ? kgPh : (num(x[f]) != null ? num(x[f]) : pv && pv[f] != null ? pv[f] : "–"))}"${extra} aria-label="${ph} serie ${si + 1}"></label>`;
-    return `<div class="pset t-${esc(x.tipo)}${dv.ok ? " done" : ""}" data-rest="${restSecs(x.desc || e.descanso)}"><div class="pl"><span class="n">${si + 1}</span>${x.tipo !== "normal" ? `<span class="ptag">${esc(({ top: "Serie pesada", backoff: "Más ligera", iso: "Isométrico" })[x.tipo] || pTipo(x.tipo))}</span>` : ""}<span class="pt">${esc(presTarget(x, cols, { rm }))}</span></div>${x.nota ? `<div class="tiny muted pnote">${esc(x.nota)}</div>` : ""}
-      <div class="pin">${inp("kg", "Kg", "decimal", (si === topI ? ` data-top data-ei="${ei}"` : "") + top)}${inp("reps", x.tipo === "iso" ? "Seg." : x.tipo === "cluster" ? "Reps tot." : "Reps", "numeric")}${inp(eff[0], eff[1], "decimal")}${cols.includes("vel") || cols.includes("vl") ? inp("vel", "m/s", "decimal") : ""}${okBtn(k, dv.ok)}</div>${x.tipo === "drop" ? `<div class="pin pdrop"><span class="pdl">Bajada sin descanso</span><label><span>Kg</span><input inputmode="decimal" data-k="${k}" data-f="dkg" value="${esc(dv.dkg ?? "")}" placeholder="${esc(dropKg(x) != null ? fmt(dropKg(x)) : "kg")}" aria-label="Kg de la bajada, serie ${si + 1}"></label><label><span>Reps</span><input inputmode="numeric" data-k="${k}" data-f="dreps" value="${esc(dv.dreps ?? "")}" placeholder="${esc(x.drop_reps || "máx")}" aria-label="Reps de la bajada, serie ${si + 1}"></label></div>` : ""}</div>`;
+    return `<div class="pset t-${esc(x.tipo)}${dv.ok ? " done" : ""}" data-rest="${restSecs(x.desc || e.descanso)}"><div class="pl"><span class="n">${si + 1}</span>${x.tipo !== "normal" ? `<span class="ptag">${esc(({ top: "Serie pesada", backoff: "Más ligera", iso: "Isométrico", amrap: "Al máximo" })[x.tipo] || pTipo(x.tipo))}</span>` : ""}<span class="pt">${esc(presTarget(x, cols, { rm, test: esTestEj(e) }))}</span></div>${x.nota ? `<div class="tiny muted pnote">${esc(x.nota)}</div>` : ""}
+      <div class="pin">${inp("kg", "Kg", "decimal", (si === topI ? ` data-top data-ei="${ei}"` : "") + top)}${inp("reps", x.tipo === "iso" ? "Seg." : x.tipo === "cluster" ? "Reps tot." : "Reps", "numeric")}${sinEsfuerzo(x, e) ? "" : inp(eff[0], eff[1], "decimal")}${cols.includes("vel") || cols.includes("vl") ? inp("vel", "m/s", "decimal") : ""}${okBtn(k, dv.ok)}</div>${x.tipo === "drop" ? `<div class="pin pdrop"><span class="pdl">Bajada sin descanso</span><label><span>Kg</span><input inputmode="decimal" data-k="${k}" data-f="dkg" value="${esc(dv.dkg ?? "")}" placeholder="${esc(dropKg(x) != null ? fmt(dropKg(x)) : "kg")}" aria-label="Kg de la bajada, serie ${si + 1}"></label><label><span>Reps</span><input inputmode="numeric" data-k="${k}" data-f="dreps" value="${esc(dv.dreps ?? "")}" placeholder="${esc(x.drop_reps || "máx")}" aria-label="Reps de la bajada, serie ${si + 1}"></label></div>` : ""}</div>`;
   }).join("");
   const mk = exMarks(e.nombre, wo, prev);
   const nd = ss.filter((_, si) => (draft[`${ei}-${si}`] || {}).ok).length;
@@ -2291,8 +2293,8 @@ const sxrHuman = t => { const ps = []; String(t || "").split(/\s+\+\s+/).map(sxr
 const efTxt = v => { v = String(v || "").trim().replace(/(\d)-(\d)/g, "$1–$2"); if (!v || v === "—" || v === "-") return ""; return /^[\d.,–\s]+$/.test(v) ? "RIR " + v : v.replace(/^intenci[oó]n m[aá]x\.?$/i, "Máxima intención"); };
 function exMeta(e) {
   const ss = e.series && e.series.length ? e.series : null; let l1, ef = "";
-  if (ss) { l1 = presHuman(e); const w = ss.filter(x => x.tipo !== "aprox"); const pick = k => { const v = [...new Set(w.map(x => String(x[k] ?? "").trim()))]; return v.length === 1 && v[0] ? v[0] : ""; }; const rir = pick("rir"), rpe = pick("rpe"), es = pick("rpe_e"); ef = rir ? "RIR " + rir : rpe ? "RPE " + rpe : es ? `Esfuerzo ${es}/10` : ""; }
-  else { l1 = sxrHuman(e.sxr); ef = efTxt(e.rir); }
+  if (ss) { l1 = presHuman(e); const w = ss.filter(x => x.tipo !== "aprox" && !sinEsfuerzo(x, e)); const pick = k => { const v = [...new Set(w.map(x => String(x[k] ?? "").trim()))]; return v.length === 1 && v[0] ? v[0] : ""; }; const rir = pick("rir"), rpe = pick("rpe"), es = pick("rpe_e"); ef = rir ? "RIR " + rir : rpe ? "RPE " + rpe : es ? `Esfuerzo ${es}/10` : ""; }
+  else { l1 = sxrHuman(e.sxr); ef = esTestEj(e) ? "" : efTxt(e.rir); }
   const rs = restSecs(e.descanso); const l2 = [ef, rs ? "Descanso " + restLong(rs) : ""].filter(Boolean).join(" · ");
   return [l1, l2].filter(Boolean).join("\n");
 }
@@ -2318,9 +2320,10 @@ function presTarget(x, cols, ctx = {}) {
   if (x.tipo === "drop") { const d = dropKg(x); p.push(d != null && x.kg ? `sin descanso baja a ${fmt(d)} kg${x.drop_reps ? " y haz " + x.drop_reps + " reps" : " hasta casi el fallo"}` : "sin descanso baja un 30 % la carga y sigue hasta casi el fallo"); }
   if (cols.includes("pct") && x.pct) p.push(`${x.pct} % 1RM${ctx.rm ? ` ≈ ${fmt(Math.round(ctx.rm * x.pct / 100 / 1.25) * 1.25)} kg` : ""}`);
   if (x.tipo === "backoff" && x.rel) p.push(`${x.rel} % de la serie pesada`);
-  if (cols.includes("rir") && x.rir !== "" && x.rir != null) p.push(`RIR ${x.rir}`);
-  if (cols.includes("rpe") && x.rpe) p.push(`RPE ${x.rpe}`);
-  if (cols.includes("rpe_e") && x.rpe_e) p.push(`esfuerzo ${x.rpe_e}/10`);
+  const noEf = x.tipo === "amrap" || (ctx.test && !esAprox(x));
+  if (!noEf && cols.includes("rir") && x.rir !== "" && x.rir != null) p.push(`RIR ${x.rir}`);
+  if (!noEf && cols.includes("rpe") && x.rpe) p.push(`RPE ${x.rpe}`);
+  if (!noEf && cols.includes("rpe_e") && x.rpe_e) p.push(`esfuerzo ${x.rpe_e}/10`);
   if (cols.includes("vel") && x.vel) p.push(`${x.vel} m/s`);
   if (cols.includes("vl") && x.vl) p.push(`para al perder ${x.vl} % de velocidad`);
   if (cols.includes("tempo") && x.tempo) p.push(`tempo ${x.tempo}`);
@@ -2334,7 +2337,7 @@ function presRow(x = {}, cols, i) {
   return `<div class="prow" data-prow><span class="pn">${i + 1}</span>
     <label class="pf"><span>Tipo</span><select data-p="tipo" aria-label="Tipo de serie">${P_TIPOS.map(([k, l]) => `<option value="${k}" ${(x.tipo || "normal") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     ${(x.tipo || "normal") === "cluster" ? `${inp("cl_n", "4", "s")}${inp("cl_r", "2", "s")}${inp("cl_p", "20", "s")}` : inp("reps", x.tipo === "iso" ? "30" : "8", "s")}
-    ${c("kg") ? inp("kg", "kg", "s") : ""}${c("pct") ? inp("pct", "%1RM", "s") : ""}${(x.tipo || "") === "backoff" ? inp("rel", "% top", "s") : ""}${c("rir") ? inp("rir", "RIR", "s") : ""}${c("rpe") ? inp("rpe", "RPE", "s") : ""}${c("rpe_e") ? inp("rpe_e", "esfuerzo", "s") : ""}${c("vel") ? inp("vel", "m/s", "s") : ""}${c("vl") ? inp("vl", "%VL", "s") : ""}${c("tempo") ? inp("tempo", "3-1-1-0", "m") : ""}
+    ${c("kg") ? inp("kg", "kg", "s") : ""}${c("pct") ? inp("pct", "%1RM", "s") : ""}${(x.tipo || "") === "backoff" ? inp("rel", "% top", "s") : ""}${x.tipo === "amrap" ? "" : `${c("rir") ? inp("rir", "RIR", "s") : ""}${c("rpe") ? inp("rpe", "RPE", "s") : ""}${c("rpe_e") ? inp("rpe_e", "esfuerzo", "s") : ""}`}${c("vel") ? inp("vel", "m/s", "s") : ""}${c("vl") ? inp("vl", "%VL", "s") : ""}${c("tempo") ? inp("tempo", "3-1-1-0", "m") : ""}
     ${inp("desc", "2'", "s")}${inp("nota", "opcional", "m")}
     <button type="button" class="btn ghost sm" data-act="p-dup" aria-label="Duplicar serie">⧉</button><button type="button" class="btn ghost sm" data-act="p-del" aria-label="Quitar serie">✕</button></div>`;
 }
@@ -2347,7 +2350,7 @@ function presPanel(p = {}) {
 function readPres(row) {
   const pn = row.querySelector("[data-pres]"); if (!pn) return null;
   const cols = [...pn.querySelectorAll("[data-pc]:checked")].map(i => i.dataset.pc);
-  const series = [...pn.querySelectorAll("[data-prow]")].map(r => { const o = {}; r.querySelectorAll("[data-p]").forEach(i => { const v = i.value.trim(); if (v !== "") o[i.dataset.p] = v; }); o.tipo = o.tipo || "normal"; return o; });
+  const series = [...pn.querySelectorAll("[data-prow]")].map(r => { const o = {}; r.querySelectorAll("[data-p]").forEach(i => { const v = i.value.trim(); if (v !== "") o[i.dataset.p] = v; }); o.tipo = o.tipo || "normal"; if (o.tipo === "amrap") { delete o.rir; delete o.rpe; delete o.rpe_e; } return o; });
   return series.length ? { cols, series } : null;
 }
 function presRerender(pn, mutate) {
@@ -3562,6 +3565,7 @@ const exN = e => exEf(e).length || (num(String(e.sxr || "").split(/[×x]/)[0]) |
 function exAvisos(e, i, exs) {
   const out = []; const sr = e.series || [];
   if (sr.some(s => num(s.rir) > 3) || (!sr.length && num(e.rir) > 3)) out.push("Hay un RIR por encima de 3: pautarlo con RPE");
+  if (sr.some(s => sinEsfuerzo(s, e) && [s.rir, s.rpe, s.rpe_e].some(v => v != null && v !== "")) || (!sr.length && esTestEj(e) && e.rir)) out.push("Lleva RIR o RPE en un test o en una serie al máximo de reps: ahí solo van kilos y reps");
   if (sr.some(s => num(s.kg) != null) && e.prog && e.prog !== "") out.push("Lleva kilos en las series y progresión automática a la vez");
   const esTest = x => /test|3rm|1rm|5rm/i.test(`${x.nombre} ${x.bloque || ""}`);
   if (esTest(e) && exs.slice(0, i).some(x => !esTest(x))) out.push("Es un test y no va el primero de la sesión");
@@ -3573,7 +3577,7 @@ function exTabla(e, hechos) {
     return `<table class="cxt"><thead><tr><th>Serie</th><th>Hecho</th><th>Programado</th><th>Esfuerzo</th></tr></thead><tbody>${hechos.map((h, i) => { const p = ef[i]; return `<tr${num(h.kg) != null && p && num(p.kg) != null && num(h.kg) > num(p.kg) ? ` class="hv"` : ""}><td>${i + 1}</td><td><b>${h.kg != null ? fmt(h.kg, 2) : "—"} × ${esc(h.reps ?? "—")}</b></td><td>${p ? `${p.kg != null ? fmt(p.kg, 2) : "—"} × ${esc(p.reps ?? "—")}` : "—"}</td><td>${esc(effTxt(h) || "—")}</td></tr>`; }).join("")}</tbody></table>`; }
   if (!sr.length) return `<p class="small muted" style="margin:8px 2px 2px">${esc(sxrHuman(e.sxr) || e.sxr || "")}${e.rir ? " · " + esc(/^[\d–\-, ]+$/.test(String(e.rir)) ? "RIR " + e.rir : e.rir) : ""}${e.descanso ? " · descanso " + esc(e.descanso) : ""}</p>`;
   const lastr = /dominada|fondos|lastrad/i.test(e.nombre); let n = 0;
-  const lbl = s => { const t = s.tipo || "normal"; if (esAprox(s)) return "Aproximación"; n++; return t === "top" ? "Pesada" : t === "backoff" ? "Ligera" : t === "drop" ? "Drop set" : t === "cluster" ? "Cluster" : t === "amrap" ? "Al fallo" : t === "iso" ? "Isométrico" : String(n); };
+  const lbl = s => { const t = s.tipo || "normal"; if (esAprox(s)) return "Aproximación"; n++; return t === "top" ? "Pesada" : t === "backoff" ? "Ligera" : t === "drop" ? "Drop set" : t === "cluster" ? "Cluster" : t === "amrap" ? "Máx. reps" : t === "iso" ? "Isométrico" : String(n); };
   const hl = sr.findIndex(s => s.tipo === "top") >= 0 ? sr.findIndex(s => s.tipo === "top") : /test/i.test(`${e.nombre} ${e.bloque || ""}`) ? sr.length - 1 : -1;
   return `<table class="cxt"><thead><tr><th>Serie</th><th>${lastr ? "Lastre" : "Kg"}</th><th>Reps</th><th>Esfuerzo</th></tr></thead><tbody>${sr.map((s, i) => `<tr class="${esAprox(s) ? "ap" : i === hl ? "hv" : ""}"><td>${lbl(s)}</td><td>${s.kg != null && s.kg !== "" ? (lastr && num(s.kg) > 0 ? "+" : "") + fmt(num(s.kg) ?? s.kg, 2) : s.pct ? s.pct + " %" : s.rel ? s.rel + " % de la pesada" : "—"}</td><td>${s.tipo === "cluster" && s.cl_n ? `${esc(s.cl_n)}×${esc(s.cl_r)}` : esc(s.reps ?? "—")}${s.tipo === "iso" ? " s" : ""}</td><td>${esc(esAprox(s) ? "—" : effTxt(s) || "—")}</td></tr>`).join("")}</tbody></table>`;
 }
