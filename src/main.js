@@ -871,7 +871,9 @@ const OP_BANCO = [
 const OP_ROT = [["antes", "logro", "palabra", "nps", "mejorar"], ["momento", "amigo", "palabra", "nps", "mejorar"], ["sorpresa", "puedes", "palabra", "nps", "mejorar"], ["valoras", "dia", "palabra", "nps", "mejorar"]];
 const OP_PERM = { nombre: "Sí, con mi nombre", anonimo: "Sí, pero sin mi nombre", no: "No, solo para Adrián" };
 const opQ = id => OP_BANCO.find(b => b.id === id);
-const opMeses = c => { if (!c || !c.created_at) return ""; const m = Math.max(1, Math.round(daysBetween(iso(new Date(c.created_at)), today()) / 30.4)); return `cliente desde hace ${m} ${m === 1 ? "mes" : "meses"}`; };
+const opMeses = c => { if (!c) return ""; const f0 = ((c.ficha || {}).fechaInicio || "").slice(0, 10) || (c.created_at ? iso(new Date(c.created_at)) : ""); if (!f0) return ""; // «Cliente desde» de su ficha; si falta, cuando se creó en la app
+  const m = Math.max(1, Math.floor(daysBetween(f0, today()) / 30.44)); if (m < 12) return `cliente desde hace ${m} ${m === 1 ? "mes" : "meses"}`;
+  const y = Math.floor(m / 12), r = m % 12; return `cliente desde hace ${y} ${y === 1 ? "año" : "años"}${r ? ` y ${r} ${r === 1 ? "mes" : "meses"}` : ""}`; };
 const opAutor = (r, c) => { const desde = opMeses(c); if (r.permiso === "nombre" && c) return (c.nombre || "").split(" ")[0] + (desde ? ", " + desde : ""); return desde ? cap(desde) : "Cliente"; };
 const OP_NOPUB = ["molestias", "agenda"]; // salud y horarios: nunca salen en una historia
 const opTextosAll = (e, r) => (e.preguntas || []).filter(p => p.tipo === "texto" && !OP_NOPUB.includes(p.id) && String((r.respuestas || {})[p.id] || "").trim()).map(p => ({ p: p.p, v: String(r.respuestas[p.id]).trim(), tipo: p.tipo, priv: opPriv(p) }));
