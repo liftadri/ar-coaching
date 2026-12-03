@@ -1384,7 +1384,7 @@ const txtParas = (t, larga = 90) => String(t || "").trim().split(/\n\s*\n/).map(
 const notasHtml = (t, larga) => txtParas(t, larga).map(({ head, ls }) => `<p${head ? ' class="ntp"' : ""}>${head ? `<b>${esc(head)}</b>` : ""}${esc(ls.join("\n"))}</p>`).join("");
 // Ejercicios de test: se marcan muy visibles para que el cliente llegue preparado
 const esTestEj = e => !!e && (e.test === true || /^\s*test\b/i.test(String(e.notas || "")) || /\btest\b/i.test(String(e.bloque || "")) || /^\s*test\b/i.test(String(e.nombre || "")));
-// Sin RIR ni RPE: series al máximo de reps (AMRAP) y cualquier serie de un test (se mide, no se entrena). Solo kilos, reps y, si toca, velocidad
+// Sin RIR ni RPE: series de reps máximas con un peso (tipo «amrap» por dentro; no es un AMRAP por tiempo) y cualquier serie de un test (se mide, no se entrena). Solo kilos, reps y, si toca, velocidad
 const sinEsfuerzo = (x, e) => (x && x.tipo === "amrap") || esTestEj(e);
 const testsDe = c => ((c && c.ejercicios) || []).filter(esTestEj);
 const sinTest = t => String(t || "").replace(/^\s*test\b\s*[:.\-–]?\s*/i, "");
@@ -1739,7 +1739,7 @@ function presClient(e, ei, prev, draft, wo) {
     let kgPh = x.kg || (cols.includes("pct") && x.pct && rm ? fmt(r125(rm * x.pct / 100)) : "") || (pv && pv.kg != null ? pv.kg : "kg");
     const top = (x.tipo === "backoff" && topI >= 0 && x.rel ? ` data-rel="${esc(x.rel)}" data-ei="${ei}"` : "") + (x.kg || (cols.includes("pct") && x.pct && rm) || (x.tipo === "backoff" && x.rel) ? " data-plan" : "");
     const inp = (f, ph, mode = "decimal", extra = "") => `<label><span>${ph}</span><input inputmode="${mode}" data-k="${k}" data-f="${f}" value="${esc(dv[f] ?? "")}" placeholder="${esc(f === "kg" ? kgPh : (num(x[f]) != null ? num(x[f]) : pv && pv[f] != null ? pv[f] : "–"))}"${extra} aria-label="${ph} serie ${si + 1}"></label>`;
-    return `<div class="pset t-${esc(x.tipo)}${dv.ok ? " done" : ""}" data-rest="${restSecs(x.desc || e.descanso)}"><div class="pl"><span class="n">${si + 1}</span>${x.tipo !== "normal" ? `<span class="ptag">${esc(({ top: "Serie pesada", backoff: "Más ligera", iso: "Isométrico", amrap: "Al máximo" })[x.tipo] || pTipo(x.tipo))}</span>` : ""}<span class="pt">${esc(presTarget(x, cols, { rm, test: esTestEj(e) }))}</span></div>${x.nota ? `<div class="tiny muted pnote">${esc(x.nota)}</div>` : ""}
+    return `<div class="pset t-${esc(x.tipo)}${dv.ok ? " done" : ""}" data-rest="${restSecs(x.desc || e.descanso)}"><div class="pl"><span class="n">${si + 1}</span>${x.tipo !== "normal" ? `<span class="ptag">${esc(({ top: "Serie pesada", backoff: "Más ligera", iso: "Isométrico", amrap: "Reps máximas" })[x.tipo] || pTipo(x.tipo))}</span>` : ""}<span class="pt">${esc(presTarget(x, cols, { rm, test: esTestEj(e) }))}</span></div>${x.nota ? `<div class="tiny muted pnote">${esc(x.nota)}</div>` : ""}
       <div class="pin">${inp("kg", "Kg", "decimal", (si === topI ? ` data-top data-ei="${ei}"` : "") + top)}${inp("reps", x.tipo === "iso" ? "Seg." : x.tipo === "cluster" ? "Reps tot." : "Reps", "numeric")}${sinEsfuerzo(x, e) ? "" : inp(eff[0], eff[1], "decimal")}${cols.includes("vel") || cols.includes("vl") ? inp("vel", "m/s", "decimal") : ""}${okBtn(k, dv.ok)}</div>${x.tipo === "drop" ? `<div class="pin pdrop"><span class="pdl">Bajada sin descanso</span><label><span>Kg</span><input inputmode="decimal" data-k="${k}" data-f="dkg" value="${esc(dv.dkg ?? "")}" placeholder="${esc(dropKg(x) != null ? fmt(dropKg(x)) : "kg")}" aria-label="Kg de la bajada, serie ${si + 1}"></label><label><span>Reps</span><input inputmode="numeric" data-k="${k}" data-f="dreps" value="${esc(dv.dreps ?? "")}" placeholder="${esc(x.drop_reps || "máx")}" aria-label="Reps de la bajada, serie ${si + 1}"></label></div>` : ""}</div>`;
   }).join("");
   const mk = exMarks(e.nombre, wo, prev);
@@ -2260,7 +2260,7 @@ function progTxt(prog, prevKg) {
 }
 /* ================= Programación avanzada por series ================= */
 const P_COLS = [["kg", "Carga (kg)"], ["rir", "RIR"], ["rpe", "RPE carga"], ["rpe_e", "RPE esfuerzo"], ["pct", "%1RM"], ["vel", "Velocidad (m/s)"], ["vl", "%VL"], ["tempo", "Tempo"]];
-const P_TIPOS = [["normal", "Serie"], ["aprox", "Aproximación"], ["top", "Top set"], ["backoff", "Back-off"], ["amrap", "AMRAP"], ["drop", "Drop set"], ["cluster", "Cluster"], ["rp", "Rest-pause"], ["myo", "Myo-reps"], ["iso", "Isométrico (s)"]];
+const P_TIPOS = [["normal", "Serie"], ["aprox", "Aproximación"], ["top", "Top set"], ["backoff", "Back-off"], ["amrap", "Reps máximas"], ["drop", "Drop set"], ["cluster", "Cluster"], ["rp", "Rest-pause"], ["myo", "Myo-reps"], ["iso", "Isométrico (s)"]];
 const P_HINT = { rpe: "6–10 (10 = sin repeticiones en reserva)", rpe_e: "Esfuerzo percibido 0–10", vel: "Velocidad media propulsiva objetivo", vl: "Corta la serie al perder este % de velocidad", pct: "Se calcula con su 1RM estimado", tempo: "Excéntrica-pausa-concéntrica-pausa, p. ej. 3-1-1-0" };
 const pTipo = k => (P_TIPOS.find(t => t[0] === k) || P_TIPOS[0])[1];
 const tipoHum = k => ({ top: "Serie pesada", backoff: "Más ligera", iso: "Isométrico" })[k] || pTipo(k);
