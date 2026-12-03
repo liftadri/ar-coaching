@@ -873,6 +873,8 @@ const OP_PERM = { nombre: "Sí, con mi nombre", anonimo: "Sí, pero sin mi nombr
 const opQ = id => OP_BANCO.find(b => b.id === id);
 const opMeses = c => { if (!c || !c.created_at) return ""; const m = Math.max(1, Math.round(daysBetween(iso(new Date(c.created_at)), today()) / 30.4)); return `cliente desde hace ${m} ${m === 1 ? "mes" : "meses"}`; };
 const opAutor = (r, c) => { const desde = opMeses(c); if (r.permiso === "nombre" && c) return (c.nombre || "").split(" ")[0] + (desde ? ", " + desde : ""); return desde ? cap(desde) : "Cliente"; };
+const OP_NOPUB = ["molestias", "agenda"]; // salud y horarios: nunca salen en una historia
+const opTextosAll = (e, r) => (e.preguntas || []).filter(p => p.tipo === "texto" && !OP_NOPUB.includes(p.id) && String((r.respuestas || {})[p.id] || "").trim()).map(p => ({ p: p.p, v: String(r.respuestas[p.id]).trim(), tipo: p.tipo, priv: opPriv(p) }));
 const opPriv = p => !!(p.priv || (opQ(p.id) || {}).priv);
 const opTextos = (e, r) => (e.preguntas || []).filter(p => (p.tipo === "texto" || p.tipo === "palabra") && !opPriv(p) && String((r.respuestas || {})[p.id] || "").trim()).map(p => ({ p: p.p, v: String(r.respuestas[p.id]).trim(), tipo: p.tipo }));
 const opNps = (e, r) => { const p = (e.preguntas || []).find(x => x.tipo === "nps"); const v = p ? (r.respuestas || {})[p.id] : null; return v === "" || v == null ? null : +v; };
@@ -948,7 +950,7 @@ async function tabCierres(c, pl) {
       ${r ? `${imp.length ? `<div class="cierimp">${imp.map(p => `<div class="opa"><span class="tiny muted">${esc(p.p)}</span><p>${opVal(p, R[p.id])}</p></div>`).join("")}</div>` : ""}
       ${resto.map(p => `<div class="opa${opPriv(p) ? " priv" : ""}"><span class="tiny muted">${esc(p.p)}${opPriv(p) ? " · solo para ti" : ""}</span><p>${opVal(p, R[p.id])}</p></div>`).join("")}
       <footer class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px"><span class="chip ${r.permiso === "no" ? "" : "acc"}">${r.permiso === "nombre" ? "📸 Con su nombre" : r.permiso === "anonimo" ? "📸 Sin su nombre" : "Solo para ti"}</span>${r.publicada ? `<span class="chip ok">Historia creada</span>` : ""}<span class="grow"></span>
-      <button class="btn sm ghost" data-act="op-copy" data-id="${esc(r.id)}">Copiar texto</button>${r.permiso !== "no" && opTextos(e, r).length ? `<button class="btn sm pri" data-act="op-story" data-id="${esc(r.id)}">Crear historia</button>` : ""}</footer>`
+      <button class="btn sm ghost" data-act="op-copy" data-id="${esc(r.id)}">Copiar texto</button>${r.permiso !== "no" && opTextosAll(e, r).length ? `<button class="btn sm pri" data-act="op-story" data-id="${esc(r.id)}">Crear historia</button>` : ""}</footer>`
       : `<p class="small muted" style="margin:6px 0 0">${ab ? "Le llegó un aviso y lo tiene en «Hoy» y en «Comunidad». Si no responde en 3 días le llega un recordatorio." : "Se cerró sin que respondiera."}</p>`}</section>`; };
   return `<div class="card"><h2>Cierres de bloque</h2><p class="small muted" style="margin:0">En la última semana de cada mesociclo le llega solo un cuestionario: qué busca ahora con sus palabras, sus objetivos, cómo ha ido el bloque y su opinión. Úsalo para el cierre y para diseñar el siguiente bloque.${c.user_id ? "" : " Todavía no tiene cuenta en la app, así que aún no le puede llegar."}</p>
     ${pend && c.user_id ? `<button class="btn pri" style="margin-top:10px" data-act="op-send" data-b="${esc(act.id)}" data-f="${esc(bloqFin(act))}">Enviárselo ya (${esc(act.nombre || "bloque actual")})</button>` : ""}</div>
@@ -964,7 +966,7 @@ function opCopy(id) {
 // Solo ortografía, tildes, puntuación y mayúsculas: no cambia palabras ni ideas
 const OP_TILDE = { mas: "más", tambien: "también", despues: "después", facil: "fácil", dificil: "difícil", rapido: "rápido", rapida: "rápida", musculo: "músculo", musculos: "músculos", energia: "energía", dia: "día", dias: "días", asi: "así", aqui: "aquí", ahi: "ahí", ademas: "además", ultimo: "último", ultima: "última", ultimos: "últimos", ultimas: "últimas", tecnica: "técnica", progresion: "progresión", sesion: "sesión", motivacion: "motivación", alimentacion: "alimentación", recuperacion: "recuperación", nutricion: "nutrición", atencion: "atención", comunicacion: "comunicación", fisico: "físico", fisica: "física", fisicamente: "físicamente", habitos: "hábitos", habito: "hábito", segun: "según", ningun: "ningún", algun: "algún", increible: "increíble", increibles: "increíbles", util: "útil", utiles: "útiles", comodo: "cómodo", comoda: "cómoda", exito: "éxito", record: "récord", records: "récords", metodo: "método", basico: "básico", maximo: "máximo", minimo: "mínimo", buenisimo: "buenísimo", buenisima: "buenísima", muchisimo: "muchísimo", muchisima: "muchísima", muchisimos: "muchísimos", muchisimas: "muchísimas", sentia: "sentía", podia: "podía", tenia: "tenía", queria: "quería", todavia: "todavía", mejoria: "mejoría", estetica: "estética", estetico: "estético", facilmente: "fácilmente", rapidamente: "rápidamente", practicamente: "prácticamente", animica: "anímica", animicamente: "anímicamente", cansancio: "cansancio", jamas: "jamás" };
 const OP_SIG = { bjj: "BJJ", mma: "MMA", rm: "RM", hiit: "HIIT", crossfit: "CrossFit" };
-const OP_ABR = { q: "que", k: "que", xq: "porque", pq: "porque", tb: "también", tmb: "también", tbn: "también" };
+const OP_ABR = { d: "de",  q: "que", k: "que", xq: "porque", pq: "porque", tb: "también", tmb: "también", tbn: "también" };
 function opFix(t) {
   let s = String(t || "").replace(/\s+/g, " ").trim();
   s = s.replace(/[A-Za-zÀ-ÿñÑ]+/g, w => { const l = w.toLowerCase(); if (OP_SIG[l]) return OP_SIG[l]; const r = OP_TILDE[l] || OP_ABR[l]; if (!r) return w; return w[0] !== w[0].toLowerCase() ? r[0].toUpperCase() + r.slice(1) : r; });
@@ -977,28 +979,33 @@ function opFix(t) {
 }
 const OP_POS = /(\d|kg|kilo|fuerza|fuerte|progres|mejor|cambi|not[oaé]|notado|siento|sentido|energ|confian|ganas|disfrut|motiv|técnica|tecnica|récord|record|marca|músculo|musculo|masa|bajad|perdid|ganad|dolor|lesi|constan|disciplin|resultado|aprend|segur|cuerpo|rendi|bjj|combate|sentadilla|press|peso muerto|dominad|nunca|por fin|antes|ahora|cansad|ágil|agil|movilidad|aguant)/gi;
 const OP_GEN = /^(todo bien|muy bien|bien|nada|ninguna?|no sé|no se|todo|perfecto|genial|nada que mejorar|sin quejas)[\s.!]*$/i;
+const OP_PRAISE = /(día tras día|dia tras dia|persona que|superand|siempre|ayud|pendiente|explica|confianza|propia app|equipo|cercan|profesional|recomiend|aprend|cambiado|mejorando|motivad)/gi;
 function opCands(e, r) {
   const frag = [];
-  opTextos(e, r).filter(x => x.tipo === "texto").forEach(x => String(x.v).split(/(?<=[.!?…])\s+|\n+/).forEach(sn => {
-    sn = sn.trim(); if (!sn) return; frag.push(sn);
+  opTextosAll(e, r).forEach(x => String(x.v).split(/(?<=[.!?…])\s+|\n+/).forEach(sn => {
+    sn = sn.trim(); if (!sn) return; frag.push([sn, x]);
     const parts = sn.split(/,\s*|;\s*|\s+(?=pero\s)/i);
-    if (parts.length > 1) for (let i = 0; i < parts.length; i++) { let acc = ""; for (let j = i; j < parts.length; j++) { acc = acc ? acc + ", " + parts[j] : parts[j]; if (acc.length > 110) break; if (j > i || i > 0) frag.push(acc); } }
+    if (parts.length > 1) for (let i = 0; i < parts.length; i++) { let acc = ""; for (let j = i; j < parts.length; j++) { acc = acc ? acc + ", " + parts[j] : parts[j]; if (acc.length > 120) break; if (j > i || i > 0) frag.push([acc, x]); } }
   }));
-  const sc = f => { const m = (f.match(OP_POS) || []).length; let s = Math.min(m, 4) * 2; if (/\b(me|mi|he|estoy|siento|noto|veo)\b/i.test(f)) s += 1; if (/^(pero|y|que|porque|aunque)\b/i.test(f)) s -= 2; if (/\b(todo bien|bien en general)\b/i.test(f) && m < 2) s -= 3; return s; };
-  const out = frag.map(f => opFix(String(f).trim().replace(/^(además|ademas|y|pero|también|tambien|porque|aunque|que)[,\s]+/i, ""))).filter(f => f.length >= 40 && f.length <= 110 && !OP_GEN.test(f)).map(f => ({ f, s: sc(f) })).filter(o => o.s >= 2)
+  const sc = f => { const m = (f.match(OP_POS) || []).length + (f.match(OP_PRAISE) || []).length; let s = Math.min(m, 4) * 2; if (/\b(me|mi|he|estoy|siento|noto|veo|eres|das|tienes)\b/i.test(f)) s += 1; if (/\b(todo bien|bien en general)\b/i.test(f) && m < 2) s -= 3; if (f.length >= 40 && f.length <= 110) s += 2 + (f.length >= 60 ? 1 : 0); else s -= Math.min(4, Math.ceil(Math.abs(f.length < 40 ? 40 - f.length : f.length - 110) / 10)); return s; };
+  const all = frag.map(([f, x]) => ({ f: opFix(String(f).trim().replace(/^(nada|además|ademas|y|pero|también|tambien|porque|aunque|que|así que|asi que)[,\s]+/i, "")), x })).filter(o => o.f.length >= 20 && o.f.length <= 140 && !OP_GEN.test(o.f)).map(o => ({ ...o, s: sc(o.f) }))
     .sort((a, b) => b.s - a.s || Math.abs(80 - a.f.length) - Math.abs(80 - b.f.length));
-  const res = []; for (const o of out) { const k = o.f.toLowerCase(); if (res.some(x => x.toLowerCase().includes(k) || k.includes(x.toLowerCase()))) continue; res.push(o.f); if (res.length === 3) break; }
+  const res = []; for (const o of all) { const k = o.f.toLowerCase(); if (res.some(z => z.f.toLowerCase().includes(k) || k.includes(z.f.toLowerCase()))) continue; res.push({ f: o.f, src: o.x.p, priv: o.x.priv, ok: o.s >= 4 && o.f.length >= 40 && o.f.length <= 110 }); if (res.length === 3) break; }
   return res;
 }
 function openOpStory(id) {
-  const o = opFind(id); if (!o) return; const xs = opTextos(o.e, o.r); const cs = opCands(o.e, o.r);
-  S.opStory = { id, cs, frase: cs[0] || "" };
-  const orig = `<details class="card stori" open><summary><b>Lo que escribió</b></summary>${xs.map(x => `<div class="opa"><span class="tiny muted">${esc(x.p)}</span><p>${esc(x.v)}</p></div>`).join("") || `<p class="small muted">No escribió texto para publicar.</p>`}</details>`;
-  if (!cs.length) { sheet(`<h2>Crear historia</h2>${orig}<div class="cxav" style="font-size:14px">Sus respuestas no dan para una buena frase: son muy cortas, genéricas o no hablan de un resultado ni de cómo se siente. No se genera la historia.</div><button type="button" class="btn ghost block" data-act="close">Cerrar</button>`); return; }
-  sheet(`<h2>Crear historia</h2><p class="tiny muted" style="margin:-4px 0 0">Paso 1 de 2 · Elige la frase. ${o.r.permiso === "anonimo" ? "Sale sin su nombre, como pidió." : "Sale con su nombre, como autorizó."}</p>${orig}
-  <div class="stc" role="radiogroup" aria-label="Frases propuestas">${cs.map((f, i) => `<label class="stci"><input type="radio" name="stc" value="${i}"${i === 0 ? " checked" : ""}><span>«${esc(f)}»</span><em>${f.length} caracteres</em></label>`).join("")}</div>
-  <div class="f"><label for="st-frase">Frase final <span class="tiny muted">(puedes editarla)</span></label><textarea id="st-frase" rows="3" maxlength="140">${esc(cs[0])}</textarea><span id="st-n" class="tiny muted">${cs[0].length} caracteres · entre 40 y 110</span></div>
-  <div class="row" style="gap:8px"><button type="button" class="btn ghost grow" data-act="close">Descartar todas</button><button type="button" class="btn pri grow" data-act="st-prev">Ver vista previa</button></div>`);
+  const o = opFind(id); if (!o) return; const xs = opTextosAll(o.e, o.r); const cs = opCands(o.e, o.r);
+  S.opStory = { id, cs: cs.map(c => c.f), frase: (cs[0] || {}).f || "" };
+  const orig = `<details class="card stori"><summary><b>Todo lo que escribió</b> <span class="tiny muted">(${xs.length} respuestas)</span></summary>${xs.map(x => `<div class="opa"><span class="tiny muted">${esc(x.p)}${x.priv ? " · solo para ti" : ""}</span><p>${esc(x.v)}</p></div>`).join("")}</details>`;
+  if (!cs.length) { sheet(`<h2>Crear historia</h2>${orig}<div class="cxav" style="font-size:14px">No escribió nada de lo que se pueda sacar una frase.</div><button type="button" class="btn ghost block" data-act="close">Cerrar</button>`); return; }
+  const weak = !cs.some(c => c.ok);
+  sheet(`<h2>Crear historia</h2><p class="tiny muted" style="margin:-4px 0 0">Paso 1 de 2 · Las mejores frases de todo su cuestionario. ${o.r.permiso === "anonimo" ? "Sale sin su nombre, como pidió." : "Sale con su nombre, como autorizó."}</p>
+  ${weak ? `<div class="cxav" style="font-size:13.5px">Ninguna es muy buena (son cortas o genéricas). Te dejo las mejores por si quieres usar alguna.</div>` : ""}
+  <div class="stc" role="radiogroup" aria-label="Frases propuestas">${cs.map((c, i) => `<label class="stci"><input type="radio" name="stc" value="${i}"${i === 0 ? " checked" : ""}><span>«${esc(c.f)}»</span><em>${c.f.length} caracteres · de «${esc(c.src.length > 48 ? c.src.slice(0, 47) + "…" : c.src)}»${c.priv ? ` · <b class="warn-t">era solo para ti, confírmalo con él</b>` : ""}</em></label>`).join("")}</div>
+  ${orig}
+  <div class="f"><label for="st-frase">Frase final <span class="tiny muted">(puedes editarla)</span></label><textarea id="st-frase" rows="3" maxlength="140">${esc(cs[0].f)}</textarea><span id="st-n" class="tiny muted">${cs[0].f.length} caracteres · entre 40 y 110</span></div>
+  <div class="row" style="gap:8px"><button type="button" class="btn ghost grow" data-act="close">No hacer historia</button><button type="button" class="btn pri grow" data-act="st-prev">Ver vista previa</button></div>`);
+  stFraseSync();
 }
 function stFraseSync() { const ta = $("#st-frase"), n = $("#st-n"); if (!ta || !n) return; const l = ta.value.trim().length; n.textContent = `${l} caracteres · entre 40 y 110`; n.classList.toggle("warn-t", l < 40 || l > 110); }
 const loadImg = src => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = src; });
