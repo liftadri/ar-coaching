@@ -1389,6 +1389,53 @@ const sinEsfuerzo = (x, e) => (x && x.tipo === "amrap") || esTestEj(e);
 const testsDe = c => ((c && c.ejercicios) || []).filter(esTestEj);
 const sinTest = t => String(t || "").replace(/^\s*test\b\s*[:.\-–]?\s*/i, "");
 const TEST_BADGE = `<span class="tstb">🎯 TEST</span>`;
+/* ===== Vídeos de técnica (idea de Tom, 3/12/2026): Adrián pide un vídeo de una serie, el cliente lo graba desde el entreno y Adrián lo revisa ===== */
+const tecBanner = exs => { const v = (exs || []).filter(e => e.grabar); return v.length ? `<div class="tecban"><b>🎥 Hoy te pido un vídeo</b><span>${esc(v.map(e => String(e.nombre).replace(/\.$/, "")).join(" · "))}</span><small>Apoya el móvil de lado, que se te vea entero, y graba una serie. Lo tienes en el ejercicio.</small></div>` : ""; };
+function tecBox(e) {
+  if (!S.tecA || !S.me || S.me.role === "coach") return "";
+  const vs = (S.tecV || []).filter(v => v.ejercicio === e.nombre); const mine = vs.find(v => v.assignment_id === S.tecA); const rev = vs.find(v => v.estado === "visto" && v.comentario);
+  let h = rev ? `<div class="wxtec"><b>🎥 Tu última corrección de técnica <span class="tiny muted">${esc(fdate(String(rev.visto_en || rev.created_at).slice(0, 10), { day: "numeric", month: "short" }))}</span></b><p>${esc(rev.comentario)}</p></div>` : "";
+  const inp = cap => `<input type="file" accept="video/*"${cap ? ' capture="environment"' : ""} hidden data-act-change="tec-file" data-n="${esc(e.nombre)}">`;
+  if (e.grabar) h += mine ? `<div class="wxcam ok"><span>✓ Vídeo enviado${mine.estado === "visto" ? " · Adrián ya lo ha visto" : ""}</span>${mine.estado === "nuevo" ? `<label class="lnk">Repetir${inp(true)}</label>` : ""}</div>`
+    : `<div class="wxcamw"><label class="wxcam">🎥<span><b>Grábame una serie</b><small>Adrián quiere ver tu técnica</small></span>${inp(true)}</label><label class="lnk tiny">o elígelo de la galería${inp(false)}</label></div>`;
+  return h;
+}
+async function vidComprimir(file, onp) { // vuelve a codificar a 720p y ~2,5 Mbps en el propio móvil (tarda lo que dura el vídeo)
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return null;
+  const mime = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"].find(m => MediaRecorder.isTypeSupported(m)); if (!mime) return null;
+  const url = URL.createObjectURL(file); const v = document.createElement("video"); v.src = url; v.muted = true; v.playsInline = true; v.setAttribute("playsinline", "");
+  try {
+    await new Promise((ok, ko) => { v.onloadedmetadata = ok; v.onerror = ko; });
+    const sc = Math.min(1, 720 / Math.min(v.videoWidth, v.videoHeight)); const w = Math.round(v.videoWidth * sc / 2) * 2, h = Math.round(v.videoHeight * sc / 2) * 2;
+    const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"); const rec = new MediaRecorder(c.captureStream(30), { mimeType: mime, videoBitsPerSecond: 2500000 });
+    const ch = []; rec.ondataavailable = ev => { if (ev.data && ev.data.size) ch.push(ev.data); }; const fin = new Promise(ok => rec.onstop = ok);
+    rec.start(1000); await v.play(); const draw = () => { x.drawImage(v, 0, 0, w, h); if (onp && v.duration) onp(v.currentTime / v.duration); if (!v.ended) requestAnimationFrame(draw); }; draw();
+    await new Promise(ok => v.onended = ok); rec.stop(); await fin;
+    return { blob: new Blob(ch, { type: mime.split(";")[0] }), dur: v.duration };
+  } catch { return null; } finally { URL.revokeObjectURL(url); }
+}
+const vidDur = file => new Promise(ok => { const u = URL.createObjectURL(file); const v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = () => { ok(v.duration); URL.revokeObjectURL(u); }; v.onerror = () => { ok(null); URL.revokeObjectURL(u); }; v.src = u; });
+async function tecSubir(n, file) {
+  if (!file || !/^video\//.test(file.type || "video/")) { toast("Elige un vídeo"); return; }
+  const cid = S.me.cid, aid = S.tecA; if (!cid || !aid) return;
+  sheet(`<h2>🎥 ${esc(n)}</h2><p class="small muted" id="tec-st">Preparando el vídeo…</p><div class="tecbar"><i id="tec-pb" style="width:4%"></i></div><p class="tiny muted">No cierres la app hasta que termine.</p>`);
+  const st = t => { const e = $("#tec-st"); if (e) e.textContent = t; }, pb = f => { const e = $("#tec-pb"); if (e) e.style.width = Math.round(4 + f * 92) + "%"; };
+  try {
+    let blob = file, dur = await vidDur(file);
+    if (dur && dur > 150) { sheet(""); toast("El vídeo es muy largo: graba solo una serie (menos de 2 min)"); return; }
+    if (file.size > 20 * 1048576) { st("Reduciendo el tamaño del vídeo…"); const r = await vidComprimir(file, f => pb(f * .7)); if (r && r.blob.size) { blob = r.blob; dur = r.dur || dur; } }
+    if (blob.size > 50 * 1048576) { sheet(""); toast("El vídeo pesa demasiado: graba solo una serie, más corta"); return; }
+    st("Enviándoselo a Adrián…"); pb(.8);
+    const ext = /webm/.test(blob.type) ? "webm" : /quicktime/.test(blob.type) ? "mov" : "mp4"; const path = `${cid}/${aid}/${Date.now()}.${ext}`;
+    const { error } = await sb.storage.from("tecnica").upload(path, blob, { contentType: blob.type || "video/mp4", upsert: false }); if (error) throw error;
+    const old = (S.tecV || []).filter(v => v.assignment_id === aid && v.ejercicio === n && v.estado === "nuevo");
+    await q(sb.from("tec_videos").insert({ client_id: cid, assignment_id: aid, fecha: today(), ejercicio: n, path, dur_s: dur ? Math.round(dur) : null, bytes: blob.size }));
+    for (const v of old) { await q(sb.from("tec_videos").delete().eq("id", v.id)).catch(() => { }); if (v.path) sb.storage.from("tecnica").remove([v.path]).catch(() => { }); }
+    pb(1); S.tecV = await q(sb.from("tec_videos").select("id,assignment_id,ejercicio,estado,comentario,visto_en,created_at,path").order("created_at", { ascending: false }).limit(80)).catch(() => S.tecV);
+    sheet(""); toast("Vídeo enviado. Adrián lo revisará ✓");
+    document.querySelectorAll(".ex.wx").forEach(box => { if (box.dataset.exn !== n) return; const t = box.querySelector(".wxcam.ok, .wxcamw"); if (t) t.outerHTML = `<div class="wxcam ok"><span>✓ Vídeo enviado</span><label class="lnk">Repetir<input type="file" accept="video/*" capture="environment" hidden data-act-change="tec-file" data-n="${esc(n)}"></label></div>`; });
+  } catch (e) { sheet(""); toast(errMsg(e)); }
+}
 function testBanner(c, titulo) {
   const ts = testsDe(c); if (!ts.length && !/\btest\b/i.test(String(titulo || ""))) return "";
   return `<div class="tstban"><span class="tstban-t">🎯 Hoy hay test</span>${ts.length ? `<b>${esc(ts.map(e => String(e.nombre).replace(/\s*\(.*\)\s*$/, "")).join(" · "))}</b>` : ""}<span>Duerme bien, calienta con calma y dalo todo con buena técnica. Es tu momento de demostrar lo que has mejorado.</span></div>`;
@@ -1396,7 +1443,7 @@ function testBanner(c, titulo) {
 function exHead(e, meta, pg, n = 0, done = 0, open = false) {
   return `<details class="wxd" data-exd${open ? " open" : ""}><summary class="wxs"><div class="wxt">${e.bloque ? `<span class="wxb${/^[A-Z]\d+$/i.test(String(e.bloque).trim()) ? "" : " wxbn"}">${esc(e.bloque)}</span>` : ""}${esTestEj(e) ? TEST_BADGE : ""}<h3>${esc(String(e.nombre).replace(/\.$/, ""))}</h3>${meta ? `<p class="wxm">${esc(meta).replace(/\n/g, '<span class="wxsep"> · </span><br>')}</p>` : ""}</div>${n ? `<span class="wxc${done >= n ? " ok" : ""}" data-c="${n}">${done >= n ? "✓ " : ""}${done}/${n}</span>` : ""}<span class="wxchev" aria-hidden="true"></span></summary><div class="wxbody"><div class="wxtools"><div class="wxa">${exHasFicha(e.nombre) ? `<button type="button" class="wxi" data-act="ex-info" data-n="${esc(e.nombre)}" aria-label="Cómo se hace">${IC_INFO}</button>` : ""}<button type="button" class="wxi" data-act="ex-hist" data-n="${esc(e.nombre)}" aria-label="Historial">${IC_HIST}</button></div>
   ${(() => { const u = exVideo(e); return u ? `<button type="button" class="wxv" data-act="ex-video" data-u="${esc(u)}" data-n="${esc(e.nombre)}">${IC_PLAY}<span>Ver cómo se hace</span></button>` : `<a class="wxv buscar" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.nombre + " técnica")}" target="_blank" rel="noopener noreferrer">${IC_PLAY}<span>Buscar vídeo</span></a>`; })()}</div>
-  ${pg ? `<div class="wxp">${esc(pg.t)}</div>` : ""}${sinTest(e.notas).trim() ? `<div class="wxn">${notasHtml(esTestEj(e) ? sinTest(e.notas) : e.notas, 60)}</div>` : ""}`;
+  ${tecBox(e)}${pg ? `<div class="wxp">${esc(pg.t)}</div>` : ""}${sinTest(e.notas).trim() ? `<div class="wxn">${notasHtml(esTestEj(e) ? sinTest(e.notas) : e.notas, 60)}</div>` : ""}`;
 }
 const okBtn = (k, on) => `<button type="button" class="sok" data-act="set-ok" data-k="${k}" aria-pressed="${!!on}" aria-label="Serie hecha">${IC_OK}</button>`;
 let wakeLock = null;
@@ -1431,6 +1478,7 @@ async function viewWorkout(id) {
   loading("Entreno");
   const [ar, wo] = await Promise.all([q(sb.from("assignments").select("*").eq("id", id).limit(1)), q(sb.from("workouts").select("fecha,dia,sets").order("fecha", { ascending: false }).limit(150)), exLib().catch(() => [])]);
   const a = ar[0]; if (!a) { location.hash = "entreno"; return; }
+  S.tecA = a.id; S.tecV = ((a.contenido || {}).ejercicios || []).length ? await q(sb.from("tec_videos").select("id,assignment_id,ejercicio,estado,comentario,visto_en,created_at,path").order("created_at", { ascending: false }).limit(80)).catch(() => []) : [];
   const c = a.contenido || {}; let draft = {}; try { draft = JSON.parse(localStorage.getItem(draftKey(id)) || "{}"); } catch { }
   const lastSets = name => { for (const w of wo) { const s = (w.sets || []).filter(x => x.ejercicio === name); if (s.length) return { fecha: w.fecha, s }; } return null; };
   const exs = c.ejercicios || [];
@@ -1454,7 +1502,7 @@ async function viewWorkout(id) {
     shell(a.tipo === "cardio" ? "Cardio" : "Entreno", `<div class="wkhero"><p class="wkd">${esc(sub)}</p><h2>${esc(a.titulo)}</h2>
       <div class="wkst"><span><b>${exs.length}</b> ejercicios</span>${nSeries ? `<span><b>${nSeries}</b> series</span>` : ""}${c.dur_est ? `<span><b>≈ ${esc(c.dur_est)}</b> min</span>` : ""}</div>
       ${c.objetivo ? `<p class="wko">${esc(c.objetivo)}</p>` : ""}</div>
-    ${testBanner(c, a.titulo)}
+    ${testBanner(c, a.titulo)}${tecBanner(exs)}
     ${a.hecho ? `<div class="wkdone">Lo vas a hacer otra vez. Se guarda como un registro nuevo.</div>` : ""}
     ${c.calentamiento ? `<div class="card wkc"><h2>Calentamiento</h2>${notasHtml(c.calentamiento)}</div>` : ""}
     ${notas ? `<div class="card wkc"><h2>Notas de Adrián</h2>${notasHtml(notas)}</div>` : ""}
@@ -2134,7 +2182,7 @@ async function viewMas() {
   <p class="tiny muted foot">Tus datos solo los ves tú y Adrián.<br>Para instalar la app: iPhone → Compartir → «Añadir a pantalla de inicio» · Android → menú ⋮ → «Instalar aplicación».</p>`, coach ? {} : { back: "hoy" });
 }
 /* ================= Copias de seguridad ================= */
-const BK_ORDEN = ["clients", "plans", "exercises", "foods", "recipes", "workout_templates", "programs", "assignments", "workouts", "wellness", "weights", "measurements", "photos", "meal_logs", "tests", "events", "reports", "reviews", "payments", "leads", "onboarding", "posts", "post_reads", "post_reactions", "encuestas", "encuesta_respuestas", "consentimientos", "habit_logs", "ajustes", "readaptaciones", "purga_log"];
+const BK_ORDEN = ["clients", "plans", "exercises", "foods", "recipes", "workout_templates", "programs", "assignments", "workouts", "wellness", "weights", "measurements", "photos", "meal_logs", "tests", "events", "reports", "reviews", "payments", "leads", "onboarding", "posts", "post_reads", "post_reactions", "encuestas", "encuesta_respuestas", "tec_videos", "consentimientos", "habit_logs", "ajustes", "readaptaciones", "purga_log"];
 const BK_PK = { plans: "client_id", onboarding: "client_id", post_reads: "post_id,client_id", post_reactions: "post_id,client_id,emoji", exercises: "nombre" };
 const kb = n => n > 1048576 ? fmt(n / 1048576, 1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 async function backupCard() {
@@ -2386,7 +2434,7 @@ const P_TPL = {
 };
 
 function wRow(e = {}) {
-  return `<div class="wrow" data-row><input name="r_b" value="${esc(e.bloque || "")}" placeholder="A1" aria-label="Bloque" class="rb"><input name="r_n" list="dl-ex" value="${esc(e.nombre || "")}" placeholder="Ejercicio" aria-label="Ejercicio" class="rn"><input name="r_sxr" value="${esc(e.series && e.series.length ? presSummary(e) : (e.sxr || ""))}" ${e.series && e.series.length ? "readonly" : ""} placeholder="3×8–10" aria-label="Series × reps"><input name="r_rir" value="${esc(e.rir || "")}" placeholder="RIR" aria-label="RIR o RPE"><input name="r_des" value="${esc(e.descanso || "")}" placeholder="Descanso" aria-label="Descanso"><select name="r_prog" class="rprog" aria-label="Progresión de carga">${PROG.map(([v, l]) => `<option value="${v}" ${(e.prog || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select><input name="r_not" value="${esc(e.notas || "")}" placeholder="Notas técnicas" aria-label="Notas técnicas" class="rnot"><span class="ra"><button type="button" class="btn ghost sm" data-act="w-up" aria-label="Subir">↑</button><button type="button" class="btn ghost sm" data-act="w-down" aria-label="Bajar">↓</button><button type="button" class="btn ghost sm" data-act="w-del" aria-label="Quitar">✕</button></span><button type="button" class="pbtn ${e.series && e.series.length ? "on" : ""}" data-act="p-toggle">⚙︎ Programar por series<small>Top set, back-off, clusters, %1RM, RPE, velocidad…</small></button>${e.series && e.series.length ? presPanel(e) : ""}</div>`;
+  return `<div class="wrow" data-row><input name="r_b" value="${esc(e.bloque || "")}" placeholder="A1" aria-label="Bloque" class="rb"><input name="r_n" list="dl-ex" value="${esc(e.nombre || "")}" placeholder="Ejercicio" aria-label="Ejercicio" class="rn"><input name="r_sxr" value="${esc(e.series && e.series.length ? presSummary(e) : (e.sxr || ""))}" ${e.series && e.series.length ? "readonly" : ""} placeholder="3×8–10" aria-label="Series × reps"><input name="r_rir" value="${esc(e.rir || "")}" placeholder="RIR" aria-label="RIR o RPE"><input name="r_des" value="${esc(e.descanso || "")}" placeholder="Descanso" aria-label="Descanso"><select name="r_prog" class="rprog" aria-label="Progresión de carga">${PROG.map(([v, l]) => `<option value="${v}" ${(e.prog || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select><input name="r_not" value="${esc(e.notas || "")}" placeholder="Notas técnicas" aria-label="Notas técnicas" class="rnot"><input type="hidden" name="r_x" value="${esc(JSON.stringify(e.test ? { test: true } : {}))}"><span class="ra"><button type="button" class="btn ghost sm" data-act="w-up" aria-label="Subir">↑</button><button type="button" class="btn ghost sm" data-act="w-down" aria-label="Bajar">↓</button><button type="button" class="btn ghost sm" data-act="w-del" aria-label="Quitar">✕</button></span><label class="rcam"><input type="checkbox" name="r_cam"${e.grabar ? " checked" : ""}><span>🎥 Pedir un vídeo de una serie</span><small>para revisar su técnica</small></label><button type="button" class="pbtn ${e.series && e.series.length ? "on" : ""}" data-act="p-toggle">⚙︎ Programar por series<small>Top set, back-off, clusters, %1RM, RPE, velocidad…</small></button>${e.series && e.series.length ? presPanel(e) : ""}</div>`;
 }
 function wEditor(c = {}, tipo = "workout") {
   if (tipo === "cardio") return cardioEditor(c);
@@ -2399,7 +2447,8 @@ function wEditor(c = {}, tipo = "workout") {
 function readWEditor(root, tipo) {
   if (tipo === "cardio") return readCardio(root);
   const vid = n => { const e = (S.lib.ex || []).find(x => x.nombre.toLowerCase() === n.toLowerCase()); return e && e.video_url ? e.video_url : ""; };
-  const ejercicios = [...root.querySelectorAll("[data-row]")].map(r => { const g = n => r.querySelector(`[name="${n}"]`).value.trim(); const nombre = g("r_n"); const o = { bloque: g("r_b"), nombre, sxr: g("r_sxr"), rir: g("r_rir"), descanso: g("r_des"), notas: g("r_not"), prog: (r.querySelector('[name="r_prog"]') || {}).value || "", video: vid(nombre) }; const pr = readPres(r); return pr ? { ...o, cols: pr.cols, series: pr.series, sxr: presSummary(pr) } : o; }).filter(e => e.nombre);
+  const ejercicios = [...root.querySelectorAll("[data-row]")].map(r => { const g = n => r.querySelector(`[name="${n}"]`).value.trim(); const nombre = g("r_n"); let xx = {}; try { xx = JSON.parse((r.querySelector('[name="r_x"]') || {}).value || "{}"); } catch { }
+    const o = { ...xx, bloque: g("r_b"), nombre, sxr: g("r_sxr"), rir: g("r_rir"), descanso: g("r_des"), notas: g("r_not"), prog: (r.querySelector('[name="r_prog"]') || {}).value || "", video: vid(nombre) }; if ((r.querySelector('[name="r_cam"]') || {}).checked) o.grabar = true; const pr = readPres(r); return pr ? { ...o, cols: pr.cols, series: pr.series, sxr: presSummary(pr) } : o; }).filter(e => e.nombre);
   return { calentamiento: root.querySelector('[name="w_cal"]').value.trim(), notas: root.querySelector('[name="w_not"]').value.trim(), ejercicios };
 }
 async function newExercisesFrom(c) { // añade a la librería los ejercicios escritos a mano
@@ -2414,6 +2463,7 @@ async function viewInicio() {
   const WKC = WK.map(([k]) => k).join(",");
   const t35 = addDays(t, -35);
   const sysP = sysBanner().catch(() => ""), extraP = Promise.all([q(sb.from("workouts").select("client_id,fecha,rpe_sesion,duracion_min").gte("fecha", t35)).catch(() => []), q(sb.from("assignments").select("client_id,fecha,resultado").eq("tipo", "cardio").eq("hecho", true).gte("fecha", t35)).catch(() => []), q(sb.from("readaptaciones").select("client_id,protocolo").eq("estado", "activa")).catch(() => [])]);
+  const vidN = await q(sb.from("tec_videos").select("id,client_id,fecha,ejercicio,created_at").eq("estado", "nuevo").order("created_at")).catch(() => []);
   const [cl, wo, wl, ws, as, asAll, ev, leads, onb, drafts, resp, opin, skp] = await Promise.all([loadClients(),
     q(sb.from("workouts").select("client_id,dia,created_at").gte("created_at", sinceTs)),
     q(sb.from("wellness").select(`client_id,fecha,created_at,molestia_zona,molestia_0a10,${WKC}`).gte("created_at", sinceTs)),
@@ -2450,6 +2500,7 @@ async function viewInicio() {
   activos.filter(c => c.user_id && !ultimo(c.id)).forEach(c => at.push({ p: 5, k: "warn", c: c.id, t: "Sin registrar nada en 7 días", s: c.nombre, a: go(c.id, "plan"), b: "Ver" }));
   Object.entries(loadBy).forEach(([cid, L]) => { if (!activos.some(c => c.id === cid)) return; cargaAlertas(L, t, raT.some(r => r.client_id === cid && r.protocolo === "tendon")).forEach(txt => at.push({ p: 1, k: "warn", c: cid, t: "Pico de carga", s: `${clientName(cid)} · ${txt}`, a: go(cid, "evo"), b: "Ver" })); });
   skp.filter(x => esSaltada(x) && !x.resultado.visto).forEach(x => at.push({ d: x.id, p: x.resultado.motivo === "molestia" ? 1 : 4, k: x.resultado.motivo === "molestia" ? "bad" : "warn", c: x.client_id, t: `No hizo ${x.titulo}`, s: `${clientName(x.client_id)} · ${skipTxt(x.resultado)}`, a: go(x.client_id, "plan"), b: "Ver" }));
+  vidN.forEach(v => at.push({ p: 2, k: "acc", c: v.client_id, t: "Vídeo de técnica para revisar", s: `${clientName(v.client_id)} · ${v.ejercicio} · ${relTime(v.created_at)}`, a: `data-act="go-vid" data-cid="${esc(v.client_id)}" data-d="${esc(v.fecha)}"`, b: "Ver" }));
   opin.forEach(r => at.push({ p: 4, k: "acc", c: r.client_id, t: "Cierre de bloque respondido" + (r.permiso !== "no" ? " 📸" : ""), s: `${clientName(r.client_id)} · ${relTime(r.created_at)}`, a: `data-act="go-cierre" data-cid="${esc(r.client_id)}"`, b: "Leer" }));
   drafts.forEach(r => at.push({ p: 6, k: "info", c: r.client_id, t: "Informe en borrador", s: `${clientName(r.client_id)} · ${fdate(r.fecha, { day: "numeric", month: "short" })}`, a: go(r.client_id, "informes"), b: "Publicar" }));
   at.sort((a, b) => a.p - b.p);
@@ -3532,8 +3583,10 @@ async function cxHoy(c, pl) {
   // Mensaje para «Ajustar la próxima sesión»: se copia y se pega en el chat de Claude del cliente
   const next = (await q(sb.from("assignments").select("fecha,titulo").eq("client_id", c.id).eq("tipo", "workout").eq("hecho", false).gte("fecha", t).order("fecha").limit(1)).catch(() => []))[0];
   const msg = next && al.length ? `Ajusta la próxima sesión de ${c.nombre}: «${next.titulo}» del ${fdate(next.fecha, { weekday: "long", day: "numeric", month: "long" })}. Motivo: ${al.map(([, l, x]) => `${l} (${x})`).join("; ")}. Revisa antes sus datos en la app y enséñame la propuesta antes de guardar nada.` : "";
-  const avisos = `<section class="card cxc"><div class="cxch"><span class="cxi warn">${ICON.warn || "⚠"}</span><h3>Requiere tu atención</h3><span class="cxs">${al.length || "Todo en orden"}</span></div>
-    ${al.length ? `<div class="cxal">${al.map(([k, l, x]) => `<div class="cxa ${k}"><b>${esc(l)}</b> ${esc(x)}</div>`).join("")}</div>${msg ? `<div class="cxacts"><button class="btn sm" data-act="ajustar" data-msg="${esc(msg)}">Ajustar la próxima sesión</button></div>` : ""}` : `<p class="small muted" style="margin:0 16px 14px">No hay nada que requiera tu atención.</p>`}</section>`;
+  const vnew = await q(sb.from("tec_videos").select("id,fecha,ejercicio,created_at").eq("client_id", c.id).eq("estado", "nuevo").order("created_at")).catch(() => []);
+  const vlist = vnew.length ? `<div class="cxvl">${vnew.map(v => `<button type="button" class="cxvi" data-act="go-sem" data-d="${esc(v.fecha)}">🎥 <span><b>Vídeo de ${esc(v.ejercicio)}</b><small>${esc(cap(relTime(v.created_at)))} · toca para revisarlo</small></span><span class="chev">›</span></button>`).join("")}</div>` : "";
+  const avisos = `<section class="card cxc"><div class="cxch"><span class="cxi warn">${ICON.warn || "⚠"}</span><h3>Requiere tu atención</h3><span class="cxs">${al.length + vnew.length || "Todo en orden"}</span></div>${vlist}
+    ${al.length ? `<div class="cxal">${al.map(([k, l, x]) => `<div class="cxa ${k}"><b>${esc(l)}</b> ${esc(x)}</div>`).join("")}</div>${msg ? `<div class="cxacts"><button class="btn sm" data-act="ajustar" data-msg="${esc(msg)}">Ajustar la próxima sesión</button></div>` : ""}` : (vnew.length ? "" : `<p class="small muted" style="margin:0 16px 14px">No hay nada que requiera tu atención.</p>`)}</section>`;
   // Esta semana: días tocables con su detalle
   const DN = ["L", "M", "X", "J", "V", "S", "D"];
   const vis = as.filter(x => x.visible && x.tipo !== "nota"); const hasta = vis.filter(x => x.fecha <= t), hechas = hasta.filter(x => x.hecho).length;
@@ -3606,6 +3659,13 @@ async function cxSemana(c, pl) {
     q(sb.from("workouts").select("fecha,sets").eq("client_id", c.id).lt("fecha", wk).order("fecha", { ascending: false }).limit(60)),
     exLib().catch(() => [])]);
   S.coach.asig = as; S.coach.wsem = { as, wo };
+  const vids = as.length ? await q(sb.from("tec_videos").select("*").eq("client_id", c.id).in("assignment_id", as.map(x => x.id)).order("created_at", { ascending: false })).catch(() => []) : [];
+  const vurl = {}; for (const v of vids.filter(v => v.path)) { try { const { data } = await sb.storage.from("tecnica").createSignedUrl(v.path, 3600); const { data: dl } = await sb.storage.from("tecnica").createSignedUrl(v.path, 3600, { download: `${c.nombre.split(" ")[0]}-${v.ejercicio}-${v.fecha}.${(v.path.split(".").pop() || "mp4")}`.replace(/[^\w.\-áéíóúñÁÉÍÓÚÑ]+/g, "_") }); vurl[v.id] = [data && data.signedUrl, dl && dl.signedUrl]; } catch { } }
+  const vidBox = v => { const u = vurl[v.id] || []; const borra = v.visto_en ? fdate(iso(new Date(new Date(v.visto_en).getTime() + 30 * 864e5)), { day: "numeric", month: "short" }) : "";
+    return `<div class="cxvid">${v.path ? `<video src="${esc(u[0] || "")}" controls playsinline preload="metadata"></video>` : `<p class="small muted" style="margin:0">El vídeo se borró ${v.borrado_en ? "el " + esc(fdate(v.borrado_en.slice(0, 10), { day: "numeric", month: "short" })) : ""} (30 días después de verlo).</p>`}
+    <div class="cxvidb"><span class="tiny muted">Enviado ${esc(relTime(v.created_at))}${v.dur_s ? " · " + v.dur_s + " s" : ""}${v.estado === "visto" && v.path ? ` · se borra el ${esc(borra)}` : ""}</span>${v.path && u[1] ? `<a class="btn sm" href="${esc(u[1])}" download>Guardar en mi móvil</a>` : ""}</div>
+    <textarea id="vc-${esc(v.id)}" rows="2" placeholder="Corrección para el cliente (opcional, le llega un aviso)">${esc(v.comentario || "")}</textarea>
+    <button type="button" class="btn sm ${v.estado === "nuevo" ? "pri" : ""}" data-act="vid-ok" data-id="${esc(v.id)}">${v.estado === "nuevo" ? "Marcar como visto" : "Guardar comentario"}</button></div>`; };
   const grupoDe = n => { const e = lib.find(x => tKey(x.nombre) === tKey(n)); return e && e.grupo ? String(e.grupo).split(/[,·/]/)[0].trim() : "Otros"; };
   const vis = as.filter(x => x.tipo !== "nota");
   const sel = S.coach.wd && S.coach.wd >= wk && S.coach.wd <= wEnd ? S.coach.wd : ((vis.find(x => x.fecha >= t) || vis[0] || {}).fecha || (t >= wk && t <= wEnd ? t : wk)); S.coach.wd = sel;
@@ -3647,8 +3707,9 @@ async function cxSemana(c, pl) {
       <div class="cxsin">${cc.calentamiento ? `<details class="cxex"><summary><div class="grow"><b>Calentamiento</b><span>${esc(String(cc.calentamiento).split("\n")[0].slice(0, 60))}</span></div><span class="wxchev" aria-hidden="true"></span></summary><div class="cxexb"><p class="small" style="white-space:pre-wrap;margin:0">${esc(cc.calentamiento)}</p></div></details>` : ""}
       ${grupos.map(g => `<div class="cxbl"><div class="cxblh"><span class="l">${esc(g.k.length === 1 ? g.k : g.k.slice(0, 1).toUpperCase())}</span><h4>${esc(g.k.length === 1 ? BLK[g.k] ? `Bloque ${g.k}` : g.k : g.k)}</h4></div>
         ${g.items.map(([e, i]) => { const av = exAvisos(e, i, exs); const hechos = r ? (r.sets || []).filter(s => s.ejercicio === e.nombre && !esAprox(s)) : null; const u = ultima(e.nombre);
-          return `<details class="cxex"><summary><div class="grow"><b>${esc(e.nombre)}${/test|3rm|1rm/i.test(`${e.nombre} ${e.bloque || ""}`) ? ` <span class="tag t">Test</span>` : ""}${e.video ? ` <span class="tag v">Vídeo</span>` : ""}</b><span>${r ? (hechos.length ? `Hecho ${hechos.length} de ${exN(e)} series` : "No registrado") : esc(exSum(e))}</span></div>${r && hechos.length < exN(e) && exN(e) ? `<span class="chip warn">${exN(e) - hechos.length} menos</span>` : ""}${av.length ? `<span class="cxwarn" title="${esc(av.join(". "))}">!</span>` : ""}${r ? "" : flecha(e)}<span class="wxchev" aria-hidden="true"></span></summary>
-          <div class="cxexb"><p class="cxsub">${[e.descanso ? "Descanso " + esc(e.descanso) : "", u ? "última vez " + esc(u) : ""].filter(Boolean).join(" · ")}</p>${exTabla(e, r ? hechos : null)}${e.notas ? `<p class="cxnot">${esc(e.notas)}</p>` : ""}${av.map(a => `<div class="cxav">⚠ ${esc(a)}</div>`).join("")}</div></details>`; }).join("")}</div>`).join("")}</div></article>`;
+          const vv = vids.filter(v => v.assignment_id === x.id && v.ejercicio === e.nombre);
+          return `<details class="cxex"${vv.some(v => v.estado === "nuevo") ? " open" : ""}><summary><div class="grow"><b>${esc(e.nombre)}${/test|3rm|1rm/i.test(`${e.nombre} ${e.bloque || ""}`) ? ` <span class="tag t">Test</span>` : ""}${e.grabar ? ` <span class="tag cam">🎥 Pedido</span>` : ""}</b><span>${r ? (hechos.length ? `Hecho ${hechos.length} de ${exN(e)} series` : "No registrado") : esc(exSum(e))}</span></div>${r && hechos.length < exN(e) && exN(e) ? `<span class="chip warn">${exN(e) - hechos.length} menos</span>` : ""}${vv.some(v => v.estado === "nuevo") ? `<span class="chip acc">🎥 Nuevo</span>` : vv.length ? `<span class="chip">🎥 Visto</span>` : ""}${av.length ? `<span class="cxwarn" title="${esc(av.join(". "))}">!</span>` : ""}${r ? "" : flecha(e)}<span class="wxchev" aria-hidden="true"></span></summary>
+          <div class="cxexb"><p class="cxsub">${[e.descanso ? "Descanso " + esc(e.descanso) : "", u ? "última vez " + esc(u) : ""].filter(Boolean).join(" · ")}</p>${exTabla(e, r ? hechos : null)}${e.notas ? `<p class="cxnot">${esc(e.notas)}</p>` : ""}${av.map(a => `<div class="cxav">⚠ ${esc(a)}</div>`).join("")}${vv.map(vidBox).join("")}</div></details>`; }).join("")}</div>`).join("")}</div></article>`;
   };
   const delDia = vis.filter(x => x.fecha === sel);
   const nav = `<div class="cxwn"><button class="cnav" data-act="wk" data-w="${addDays(wk, -7)}" aria-label="Semana anterior">‹</button><b>${esc(fdate(wk, { day: "numeric", month: "short" }))} – ${esc(fdate(wEnd, { day: "numeric", month: "short" }))}${(() => { for (const b of pl.bloques || []) { const w = (b.semanas || []).find(s => s.inicio <= wk && wk <= s.fin); if (w) return " · " + esc(semTxt(w.nombre)); } return ""; })()}</b><button class="cnav" data-act="wk" data-w="${addDays(wk, 7)}" aria-label="Semana siguiente">›</button></div>`;
@@ -3671,7 +3732,7 @@ async function saveMover(f) {
 
 const CTABS = [["seg", "Seguimiento", "seg"], ["plan", "Planificación", "plan"], ["evo", "Evolución", "evo"], ["informes", "Revisiones", "doc"], ["cierres", "Cierres de bloque", "doc"], ["readapt", "Readaptación", "readapt"], ["nutri", "Nutrición", "nutri"], ["info", "Información", "info"], ["inicial", "Cuestionario inicial", "doc"], ["cuenta", "Cuenta", "key"]];
 async function viewCoachClient(cid) {
-  if (S.coach.cid !== cid) { S.coach.cid = cid; S.coach.calM = null; S.coach.volW = null; S.coach.wk = null; S.coach.wd = null; S.coach.hday = null; if (!S.coach.tabFix) S.coach.tab = "hoy"; }
+  if (S.coach.cid !== cid) { S.coach.cid = cid; S.coach.calM = null; S.coach.volW = null; S.coach.wk = S.coach.goWk || null; S.coach.wd = S.coach.goWd || null; S.coach.goWk = S.coach.goWd = null; S.coach.hday = null; if (!S.coach.tabFix) S.coach.tab = "hoy"; }
   S.coach.tabFix = false;
   const tab = ctxNorm(), sub = ctxSub(tab), key = tab + "/" + sub;
   const reuse = S.coach.inPlace && S.coach.c && S.coach.c.id === cid && S.coach.pl;
@@ -5115,6 +5176,8 @@ document.addEventListener("click", async ev => {
       case "lead-del": if (confirm("¿Borrar esta solicitud y sus datos?")) { await q(sb.from("leads").delete().eq("id", id)); sheet(""); toast("Borrada"); route(); } break;
       case "day-open": if (a.closest(".cxbody")) { const d = a.dataset.d; S.coach.wk = monday(d); S.coach.wd = d; await cxGo("prog", "semana"); window.scrollTo(0, 0); break; } await openDay(a.dataset.d); break;
       case "go-tab": S.coach.tabFix = true; S.coach.tab = a.dataset.t; S.coach.cid = null; if (location.hash === "#c-" + a.dataset.cid) route(); else location.hash = "c-" + a.dataset.cid; break;
+      case "go-vid": S.coach.tabFix = true; S.coach.tab = "prog"; S.coach.csub = { ...(S.coach.csub || {}), prog: "semana" }; S.coach.goWk = monday(a.dataset.d); S.coach.goWd = a.dataset.d; S.coach.cid = null; location.hash = "c-" + a.dataset.cid; break;
+      case "vid-ok": { const id = a.dataset.id, ta = $("#vc-" + id); a.disabled = true; try { const r0 = (await q(sb.from("tec_videos").select("visto_en").eq("id", id).limit(1)))[0] || {}; await q(sb.from("tec_videos").update({ estado: "visto", visto_en: r0.visto_en || new Date().toISOString(), comentario: ta ? ta.value.trim() : "" }).eq("id", id)); toast(ta && ta.value.trim() ? "Guardado. Le llega tu corrección" : "Marcado como visto"); S.coach.keep = true; await cxGo(); } catch (e) { toast(errMsg(e)); a.disabled = false; } break; }
       case "go-cierre": S.coach.tabFix = true; S.coach.tab = "cierres"; S.coach.cid = null; location.hash = "c-" + a.dataset.cid; break;
       case "go-inicial": S.coach.tabFix = true; S.coach.tab = "inicial"; S.coach.cid = null; location.hash = "c-" + a.dataset.cid; break;
       case "copy": { const t = $("#" + a.dataset.src); try { await navigator.clipboard.writeText(t.value); toast("Copiado"); } catch { t.select(); document.execCommand("copy"); toast("Copiado"); } break; }
@@ -5401,6 +5464,7 @@ document.addEventListener("change", ev => {
   if (el.dataset && el.dataset.actChange === "t-clave") { S.coach.tclave = el.value; const b = $("#t-campos"); if (b) b.innerHTML = tCampos(el.value); }
   if (el.dataset && el.dataset.actChange === "t-ej") { const p = VMT.find(x => x[0] === el.value), m = el.form && el.form.c_vmt; if (p && m && (!m.value || m.dataset.auto)) { m.value = String(p[1]).replace(".", ","); m.dataset.auto = "1"; } tPreview(); }
   if (el.dataset && el.dataset.actChange === "av-file") { avSubir(el.files && el.files[0]); el.value = ""; }
+  if (el.dataset && el.dataset.actChange === "tec-file") { const f = el.files && el.files[0]; const n = el.dataset.n; el.value = ""; if (f) tecSubir(n, f); }
   if (el.dataset && el.dataset.actChange === "sh-foto") { const f = el.files && el.files[0]; el.value = ""; if (f) { camClose(); shareFlow(f); } }
   if (el.dataset && el.dataset.actChange === "ra-les") { const l = (((S.coach.c || {}).ficha || {}).lesiones || []).find(x => x.id === el.value); const p = protoDeLesion(l), sl = $("#ra-proto"); if (p && sl) sl.value = p; }
   if (el.dataset && el.dataset.actChange === "les-tipo") { const b = $("#les-sub"); if (b) b.innerHTML = lesSub(el.value); }
