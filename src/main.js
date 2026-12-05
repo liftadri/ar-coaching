@@ -1397,7 +1397,7 @@ function tecBox(e) {
   let h = rev ? `<div class="wxtec"><b>🎥 Tu última corrección de técnica <span class="tiny muted">${esc(fdate(String(rev.visto_en || rev.created_at).slice(0, 10), { day: "numeric", month: "short" }))}</span></b><p>${esc(rev.comentario)}</p></div>` : "";
   const inp = cap => `<input type="file" accept="video/*"${cap ? ' capture="environment"' : ""} hidden data-act-change="tec-file" data-n="${esc(e.nombre)}">`;
   if (e.grabar) h += mine ? `<div class="wxcam ok"><span>✓ Vídeo enviado${mine.estado === "visto" ? " · Adrián ya lo ha visto" : ""}</span>${mine.estado === "nuevo" ? `<label class="lnk">Repetir${inp(true)}</label>` : ""}</div>`
-    : `<div class="wxcamw"><label class="wxcam">🎥<span><b>Grábame una serie</b><small>Adrián quiere ver tu técnica</small></span>${inp(true)}</label><label class="lnk tiny">o elígelo de la galería${inp(false)}</label></div>`;
+    : `<div class="wxcamw"><label class="wxcam">🎥 Grábame una serie${inp(true)}</label><label class="wxgal">o de la galería${inp(false)}</label></div>`;
   return h;
 }
 async function vidComprimir(file, onp) { // vuelve a codificar a 720p y ~2,5 Mbps en el propio móvil (tarda lo que dura el vídeo)
@@ -3584,7 +3584,7 @@ async function cxHoy(c, pl) {
   const next = (await q(sb.from("assignments").select("fecha,titulo").eq("client_id", c.id).eq("tipo", "workout").eq("hecho", false).gte("fecha", t).order("fecha").limit(1)).catch(() => []))[0];
   const msg = next && al.length ? `Ajusta la próxima sesión de ${c.nombre}: «${next.titulo}» del ${fdate(next.fecha, { weekday: "long", day: "numeric", month: "long" })}. Motivo: ${al.map(([, l, x]) => `${l} (${x})`).join("; ")}. Revisa antes sus datos en la app y enséñame la propuesta antes de guardar nada.` : "";
   const vnew = await q(sb.from("tec_videos").select("id,fecha,ejercicio,created_at").eq("client_id", c.id).eq("estado", "nuevo").order("created_at")).catch(() => []);
-  const vlist = vnew.length ? `<div class="cxvl">${vnew.map(v => `<button type="button" class="cxvi" data-act="go-sem" data-d="${esc(v.fecha)}">🎥 <span><b>Vídeo de ${esc(v.ejercicio)}</b><small>${esc(cap(relTime(v.created_at)))} · toca para revisarlo</small></span><span class="chev">›</span></button>`).join("")}</div>` : "";
+  const vlist = vnew.length ? `<div class="cxvl">${vnew.map(v => `<button type="button" class="cxvi" data-act="go-sem" data-d="${esc(v.fecha)}"><b>🎥 Vídeo</b> <span>${esc(v.ejercicio)} · ${esc(relTime(v.created_at))}</span><i>Ver ›</i></button>`).join("")}</div>` : "";
   const avisos = `<section class="card cxc"><div class="cxch"><span class="cxi warn">${ICON.warn || "⚠"}</span><h3>Requiere tu atención</h3><span class="cxs">${al.length + vnew.length || "Todo en orden"}</span></div>${vlist}
     ${al.length ? `<div class="cxal">${al.map(([k, l, x]) => `<div class="cxa ${k}"><b>${esc(l)}</b> ${esc(x)}</div>`).join("")}</div>${msg ? `<div class="cxacts"><button class="btn sm" data-act="ajustar" data-msg="${esc(msg)}">Ajustar la próxima sesión</button></div>` : ""}` : (vnew.length ? "" : `<p class="small muted" style="margin:0 16px 14px">No hay nada que requiera tu atención.</p>`)}</section>`;
   // Esta semana: días tocables con su detalle
