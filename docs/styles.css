@@ -2407,3 +2407,16 @@ details.evc>summary h2{margin:0}details.evc[open]>summary{margin-bottom:10px}det
 .wxcam{display:inline-flex;align-items:center;gap:8px;padding:9px 16px 9px 13px;border-radius:999px;font-size:14px;font-weight:700;line-height:1.2;box-shadow:0 2px 8px rgba(201,48,11,.25)}
 .wxgal{font-size:12.5px;font-weight:600;color:var(--muted);text-decoration:underline;cursor:pointer}
 .wxcam.ok{border-radius:12px;padding:9px 13px;box-shadow:none;font-size:13.5px}
+/* Requiere tu atención: deslizar para quitar o dejar para mañana (6/12) */
+.att .aiw{position:relative;overflow:hidden;border-radius:12px}
+.att .aiw>.ai{position:relative;z-index:1;transition:transform .2s ease;touch-action:pan-y;width:100%}
+.aibg{position:absolute;inset:0 0 0 auto;width:168px;display:grid;grid-template-columns:1fr 1fr}
+.aibg button{all:unset;cursor:pointer;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff;background:#8a8f94}.aibg button.q{background:var(--bad,#c8341b)}
+.aiw .aix{position:absolute;right:6px;top:6px;z-index:2;width:26px;height:26px;border-radius:50%;border:0;background:var(--surface-2);color:var(--muted);font-size:15px;line-height:1;cursor:pointer;opacity:0;transition:opacity .15s}
+@media (hover:hover){.aiw:hover .aix,.aiw.open .aix{opacity:1}}
+@media (hover:none){.aiw .aix{display:none}}
+.aiw.gone{max-height:0;opacity:0;transition:max-height .2s,opacity .2s}
+.athint{margin:8px 2px 0}
+@media (hover:hover){.athint{display:none}}
+.att .aiw{max-height:220px}
+@media (hover:hover){.aiw .aix{position:static;opacity:1;width:34px;height:auto;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:block}.aiw .aibg{right:40px}}
