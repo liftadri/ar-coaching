@@ -1389,6 +1389,36 @@ const sinEsfuerzo = (x, e) => (x && x.tipo === "amrap") || esTestEj(e);
 const testsDe = c => ((c && c.ejercicios) || []).filter(esTestEj);
 const sinTest = t => String(t || "").replace(/^\s*test\b\s*[:.\-–]?\s*/i, "");
 const TEST_BADGE = `<span class="tstb">🎯 TEST</span>`;
+/* ===== Perfil carga-velocidad por ejercicio (7/12/2026): sale de un test «Perfil carga–velocidad» o de una sesión con velocidad medida en 3 o más cargas ===== */
+const vmtDe = n => { const k = tKey(n); const m = VMT.find(([x]) => k.includes(tKey(x).split(" ").slice(0, 2).join(" ")) || tKey(x).includes(k)); return m ? m[1] : /sentadilla/.test(k) ? 0.32 : /muerto/.test(k) ? 0.15 : /banca/.test(k) ? 0.17 : 0.2; };
+async function lvPerfiles(cid) {
+  if (!cid) return {};
+  const [ws, ts] = await Promise.all([q(sb.from("workouts").select("fecha,sets").eq("client_id", cid).gte("fecha", addDays(today(), -365)).order("fecha", { ascending: false }).limit(200)).catch(() => []), q(sb.from("tests").select("fecha,nombre,clave,datos").eq("client_id", cid).eq("clave", "lv").order("fecha", { ascending: false })).catch(() => [])]);
+  const out = {};
+  for (const t of ts) { const d = t.datos || {}; const n = d.ej || String(t.nombre || "").split(" · ").slice(1).join(" · "); const p = (d.pts || []).filter(x => num(x.kg) != null && num(x.v)).map(x => ({ kg: num(x.kg), v: num(x.v) })); if (!n || p.length < 3 || out[n]) continue; out[n] = { fecha: t.fecha, pts: p, vmt: num(d.vmt) || vmtDe(n), fuente: "test" }; }
+  for (const w of ws) { const by = {}; (w.sets || []).forEach(x => { const v = num(x.vel), kg = num(x.kg); if (!v || kg == null || !x.ejercicio) return; (by[x.ejercicio] = by[x.ejercicio] || {}); by[x.ejercicio][kg] = Math.max(by[x.ejercicio][kg] || 0, v); });
+    for (const [n, m] of Object.entries(by)) { const p = Object.entries(m).map(([kg, v]) => ({ kg: +kg, v })); if (p.length < 3) continue; if (out[n] && out[n].fecha >= w.fecha) continue; out[n] = { fecha: w.fecha, pts: p, vmt: (out[n] && out[n].vmt) || vmtDe(n), fuente: "entreno" }; } }
+  for (const n of Object.keys(out)) { const P = out[n]; const L = linreg(P.pts.map(x => x.kg), P.pts.map(x => x.v)); if (!L || L.b >= 0) { delete out[n]; continue; } P.L = L; P.rm = (P.vmt - L.a) / L.b; }
+  return out;
+}
+function lvVer(n, kgHoy) {
+  const P = (S.lvP || {})[n]; if (!P) return; const L = P.L, rm = P.rm;
+  const W = 320, H = 190, pd = 34; const xs = P.pts.map(p => p.kg), xmin = Math.min(...xs) * 0.85, xmax = Math.max(rm, ...xs) * 1.04, vs = P.pts.map(p => p.v), ymin = Math.max(0, Math.min(P.vmt, ...vs) - 0.06), ymax = Math.max(...vs, L.a + L.b * xmin) + 0.06;
+  const X = kg => pd + (W - pd - 10) * (kg - xmin) / (xmax - xmin), Y = v => H - 24 - (H - 34) * (v - ymin) / (ymax - ymin);
+  const x0 = xmin;
+  const svg = `<svg viewBox="0 0 ${W} ${H}" class="lvsvg" role="img" aria-label="Perfil carga y velocidad"><line x1="${pd}" y1="${H - 24}" x2="${W - 8}" y2="${H - 24}" class="ax"/><line x1="${pd}" y1="8" x2="${pd}" y2="${H - 24}" class="ax"/>
+    <line x1="${X(x0)}" y1="${Y(L.a + L.b * x0)}" x2="${X(rm)}" y2="${Y(P.vmt)}" class="ln"/>${P.pts.map(p => `<circle cx="${X(p.kg)}" cy="${Y(p.v)}" r="4.5" class="pt"/>`).join("")}
+    <circle cx="${X(rm)}" cy="${Y(P.vmt)}" r="5" class="rm"/><text x="${X(rm) - 8}" y="${Y(P.vmt) - 18}" text-anchor="end" class="tl">1RM ≈ ${esc(kgR(rm))}</text>
+    ${kgHoy ? `<line x1="${X(kgHoy)}" y1="8" x2="${X(kgHoy)}" y2="${H - 24}" class="hoy"/>` : ""}
+    <text x="${pd}" y="${H - 8}" class="tx">${esc(fmt(Math.round(xmin)))} kg</text><text x="${W - 10}" y="${H - 8}" text-anchor="end" class="tx">${esc(fmt(Math.round(xmax)))} kg</text><text x="4" y="14" class="tx">m/s</text></svg>`;
+  const filas = [95, 90, 85, 80, 75, 70, 65, 60, 50].map(pc => { const kg = rm * pc / 100; return `<tr${kgHoy && Math.abs(kg - kgHoy) < rm * 0.025 ? ` class="hv"` : ""}><td>${pc} %</td><td>${esc(kgR(kg))}</td><td>${esc(fmt(L.a + L.b * kg, 2))} m/s</td></tr>`; }).join("");
+  sheet(`<h2>📈 ${esc(n)}</h2><p class="small muted" style="margin:-4px 0 0">Perfil del ${esc(fdate(P.fecha, { day: "numeric", month: "long" }))} · ${P.pts.length} cargas${P.L.r2 < 0.9 ? " · ajuste poco fiable, conviene repetirlo" : ""}</p>
+    <div class="lvk"><div><span>1RM estimado</span><b>${esc(kgR(rm))}</b></div>${kgHoy ? `<div><span>Con ${esc(fmt(kgHoy, 2))} kg hoy</span><b>${esc(fmt(L.a + L.b * kgHoy, 2))} m/s</b><em>≈ ${Math.round(100 * kgHoy / rm)} % de tu máximo</em></div>` : ""}</div>
+    ${svg}
+    <table class="cxt"><thead><tr><th>% de tu máximo</th><th>Carga</th><th>Velocidad</th></tr></thead><tbody>${filas}</tbody></table>
+    <p class="tiny muted" style="margin:0">Si un día mueves una carga bastante más lenta de lo que marca la tabla, vienes más cansado. Si la mueves más rápido, has ganado fuerza.</p>
+    <button type="button" class="btn ghost block" data-act="close">Cerrar</button>`);
+}
 /* ===== Vídeos de técnica (idea de Tom, 3/12/2026): Adrián pide un vídeo de una serie, el cliente lo graba desde el entreno y Adrián lo revisa ===== */
 const tecBanner = exs => { const v = (exs || []).filter(e => e.grabar); return v.length ? `<div class="tecban"><b>🎥 Hoy te pido un vídeo</b><span>${esc(v.map(e => String(e.nombre).replace(/\.$/, "")).join(" · "))}</span><small>Apoya el móvil de lado, que se te vea entero, y graba una serie. Lo tienes en el ejercicio.</small></div>` : ""; };
 function tecBox(e) {
@@ -1442,7 +1472,7 @@ function testBanner(c, titulo) {
 }
 function exHead(e, meta, pg, n = 0, done = 0, open = false) {
   return `<details class="wxd" data-exd${open ? " open" : ""}><summary class="wxs"><div class="wxt">${e.bloque ? `<span class="wxb${/^[A-Z]\d+$/i.test(String(e.bloque).trim()) ? "" : " wxbn"}">${esc(e.bloque)}</span>` : ""}${esTestEj(e) ? TEST_BADGE : ""}<h3>${esc(String(e.nombre).replace(/\.$/, ""))}</h3>${meta ? `<p class="wxm">${esc(meta).replace(/\n/g, '<span class="wxsep"> · </span><br>')}</p>` : ""}</div>${n ? `<span class="wxc${done >= n ? " ok" : ""}" data-c="${n}">${done >= n ? "✓ " : ""}${done}/${n}</span>` : ""}<span class="wxchev" aria-hidden="true"></span></summary><div class="wxbody"><div class="wxtools"><div class="wxa">${exHasFicha(e.nombre) ? `<button type="button" class="wxi" data-act="ex-info" data-n="${esc(e.nombre)}" aria-label="Cómo se hace">${IC_INFO}</button>` : ""}<button type="button" class="wxi" data-act="ex-hist" data-n="${esc(e.nombre)}" aria-label="Historial">${IC_HIST}</button></div>
-  ${(() => { const u = exVideo(e); return u ? `<button type="button" class="wxv" data-act="ex-video" data-u="${esc(u)}" data-n="${esc(e.nombre)}">${IC_PLAY}<span>Ver cómo se hace</span></button>` : `<a class="wxv buscar" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.nombre + " técnica")}" target="_blank" rel="noopener noreferrer">${IC_PLAY}<span>Buscar vídeo</span></a>`; })()}</div>
+  ${(() => { const u = exVideo(e); return u ? `<button type="button" class="wxv" data-act="ex-video" data-u="${esc(u)}" data-n="${esc(e.nombre)}">${IC_PLAY}<span>Ver cómo se hace</span></button>` : `<a class="wxv buscar" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.nombre + " técnica")}" target="_blank" rel="noopener noreferrer">${IC_PLAY}<span>Buscar vídeo</span></a>`; })()}${S.lvP && S.lvP[e.nombre] ? `<button type="button" class="wxv lvb" data-act="lv-ver" data-n="${esc(e.nombre)}"><span aria-hidden="true">📈</span><span>Mi perfil de velocidad</span></button>` : ""}</div>
   ${tecBox(e)}${pg ? `<div class="wxp">${esc(pg.t)}</div>` : ""}${sinTest(e.notas).trim() ? `<div class="wxn">${notasHtml(esTestEj(e) ? sinTest(e.notas) : e.notas, 60)}</div>` : ""}`;
 }
 const okBtn = (k, on) => `<button type="button" class="sok" data-act="set-ok" data-k="${k}" aria-pressed="${!!on}" aria-label="Serie hecha">${IC_OK}</button>`;
@@ -1478,6 +1508,7 @@ async function viewWorkout(id) {
   loading("Entreno");
   const [ar, wo] = await Promise.all([q(sb.from("assignments").select("*").eq("id", id).limit(1)), q(sb.from("workouts").select("fecha,dia,sets").order("fecha", { ascending: false }).limit(150)), exLib().catch(() => [])]);
   const a = ar[0]; if (!a) { location.hash = "entreno"; return; }
+  S.lvP = await lvPerfiles(a.client_id).catch(() => ({}));
   S.tecA = a.id; S.tecV = ((a.contenido || {}).ejercicios || []).length ? await q(sb.from("tec_videos").select("id,assignment_id,ejercicio,estado,comentario,visto_en,created_at,path").order("created_at", { ascending: false }).limit(80)).catch(() => []) : [];
   const c = a.contenido || {}; let draft = {}; try { draft = JSON.parse(localStorage.getItem(draftKey(id)) || "{}"); } catch { }
   const lastSets = name => { for (const w of wo) { const s = (w.sets || []).filter(x => x.ejercicio === name); if (s.length) return { fecha: w.fecha, s }; } return null; };
@@ -3663,7 +3694,7 @@ async function cxSemana(c, pl) {
     q(sb.from("assignments").select("fecha,tipo,contenido").eq("client_id", c.id).eq("tipo", "workout").gte("fecha", addDays(wk, -7)).lt("fecha", wk)),
     q(sb.from("workouts").select("fecha,sets").eq("client_id", c.id).lt("fecha", wk).order("fecha", { ascending: false }).limit(60)),
     exLib().catch(() => [])]);
-  S.coach.asig = as; S.coach.wsem = { as, wo };
+  S.coach.asig = as; S.coach.wsem = { as, wo }; S.lvP = await lvPerfiles(c.id).catch(() => ({}));
   const vids = as.length ? await q(sb.from("tec_videos").select("*").eq("client_id", c.id).in("assignment_id", as.map(x => x.id)).order("created_at", { ascending: false })).catch(() => []) : [];
   const vurl = {}; for (const v of vids.filter(v => v.path)) { try { const { data } = await sb.storage.from("tecnica").createSignedUrl(v.path, 3600); const { data: dl } = await sb.storage.from("tecnica").createSignedUrl(v.path, 3600, { download: `${c.nombre.split(" ")[0]}-${v.ejercicio}-${v.fecha}.${(v.path.split(".").pop() || "mp4")}`.replace(/[^\w.\-áéíóúñÁÉÍÓÚÑ]+/g, "_") }); vurl[v.id] = [data && data.signedUrl, dl && dl.signedUrl]; } catch { } }
   const vidBox = v => { const u = vurl[v.id] || []; const borra = v.visto_en ? fdate(iso(new Date(new Date(v.visto_en).getTime() + 30 * 864e5)), { day: "numeric", month: "short" }) : "";
@@ -3714,7 +3745,7 @@ async function cxSemana(c, pl) {
         ${g.items.map(([e, i]) => { const av = exAvisos(e, i, exs); const hechos = r ? (r.sets || []).filter(s => s.ejercicio === e.nombre && !esAprox(s)) : null; const u = ultima(e.nombre);
           const vv = vids.filter(v => v.assignment_id === x.id && v.ejercicio === e.nombre);
           return `<details class="cxex"${vv.some(v => v.estado === "nuevo") ? " open" : ""}><summary><div class="grow"><b>${esc(e.nombre)}${/test|3rm|1rm/i.test(`${e.nombre} ${e.bloque || ""}`) ? ` <span class="tag t">Test</span>` : ""}${e.grabar ? ` <span class="tag cam">🎥 Pedido</span>` : ""}</b><span>${r ? (hechos.length ? `Hecho ${hechos.length} de ${exN(e)} series` : "No registrado") : esc(exSum(e))}</span></div>${r && hechos.length < exN(e) && exN(e) ? `<span class="chip warn">${exN(e) - hechos.length} menos</span>` : ""}${vv.some(v => v.estado === "nuevo") ? `<span class="chip acc">🎥 Nuevo</span>` : vv.length ? `<span class="chip">🎥 Visto</span>` : ""}${av.length ? `<span class="cxwarn" title="${esc(av.join(". "))}">!</span>` : ""}${r ? "" : flecha(e)}<span class="wxchev" aria-hidden="true"></span></summary>
-          <div class="cxexb"><p class="cxsub">${[e.descanso ? "Descanso " + esc(e.descanso) : "", u ? "última vez " + esc(u) : ""].filter(Boolean).join(" · ")}</p>${exTabla(e, r ? hechos : null)}${e.notas ? `<p class="cxnot">${esc(e.notas)}</p>` : ""}${av.map(a => `<div class="cxav">⚠ ${esc(a)}</div>`).join("")}${vv.map(vidBox).join("")}</div></details>`; }).join("")}</div>`).join("")}</div></article>`;
+          <div class="cxexb">${S.lvP && S.lvP[e.nombre] ? `<button type="button" class="wxv lvb sm" data-act="lv-ver" data-n="${esc(e.nombre)}" data-kg="${exKg(e) ?? ""}"><span aria-hidden="true">📈</span><span>Perfil de velocidad</span></button>` : ""}<p class="cxsub">${[e.descanso ? "Descanso " + esc(e.descanso) : "", u ? "última vez " + esc(u) : ""].filter(Boolean).join(" · ")}</p>${exTabla(e, r ? hechos : null)}${e.notas ? `<p class="cxnot">${esc(e.notas)}</p>` : ""}${av.map(a => `<div class="cxav">⚠ ${esc(a)}</div>`).join("")}${vv.map(vidBox).join("")}</div></details>`; }).join("")}</div>`).join("")}</div></article>`;
   };
   const delDia = vis.filter(x => x.fecha === sel);
   const nav = `<div class="cxwn"><button class="cnav" data-act="wk" data-w="${addDays(wk, -7)}" aria-label="Semana anterior">‹</button><b>${esc(fdate(wk, { day: "numeric", month: "short" }))} – ${esc(fdate(wEnd, { day: "numeric", month: "short" }))}${(() => { for (const b of pl.bloques || []) { const w = (b.semanas || []).find(s => s.inicio <= wk && wk <= s.fin); if (w) return " · " + esc(semTxt(w.nombre)); } return ""; })()}</b><button class="cnav" data-act="wk" data-w="${addDays(wk, 7)}" aria-label="Semana siguiente">›</button></div>`;
@@ -5203,6 +5234,7 @@ document.addEventListener("click", async ev => {
       case "lead-del": if (confirm("¿Borrar esta solicitud y sus datos?")) { await q(sb.from("leads").delete().eq("id", id)); sheet(""); toast("Borrada"); route(); } break;
       case "day-open": if (a.closest(".cxbody")) { const d = a.dataset.d; S.coach.wk = monday(d); S.coach.wd = d; await cxGo("prog", "semana"); window.scrollTo(0, 0); break; } await openDay(a.dataset.d); break;
       case "go-tab": S.coach.tabFix = true; S.coach.tab = a.dataset.t; S.coach.cid = null; if (location.hash === "#c-" + a.dataset.cid) route(); else location.hash = "c-" + a.dataset.cid; break;
+      case "lv-ver": { const n = a.dataset.n; const box = a.closest(".ex.wx"); let kg = null; if (box) { const ks = [...box.querySelectorAll('[data-f="kg"]')].map(i => num(i.value || i.placeholder)).filter(v => v != null && v > 0); if (ks.length) kg = Math.max(...ks); } if (!kg && a.dataset.kg) kg = num(a.dataset.kg); lvVer(n, kg); break; }
       case "go-ctx": { const d = a.dataset; S.coach.tabFix = true; S.coach.tab = d.t; S.coach.csub = { ...(S.coach.csub || {}) }; if (d.s) S.coach.csub[d.t] = d.s; if (d.ev) { S.coach.evoFocus = d.ev; S.coach.evoOpen = d.ev; } if (d.sw) S.coach.sw = { ...(S.coach.sw || {}), recup: d.sw }; if (d.d) { S.coach.goWk = monday(d.d); S.coach.goWd = d.d; S.coach.scrollSel = ".cxws"; } S.coach.cid = null; if (location.hash === "#c-" + d.cid) route(); else location.hash = "c-" + d.cid; break; }
       case "at-more": { const w = a.closest(".aiw"); const op = !w.classList.contains("open"); document.querySelectorAll(".aiw.open").forEach(x => { x.classList.remove("open"); x.querySelector(".ai").style.transform = ""; }); if (op) { w.classList.add("open"); w.querySelector(".ai").style.transform = "translateX(-168px)"; } break; }
       case "at-hide": case "at-later": atOcultar(a.closest(".aiw"), act === "at-later"); break;

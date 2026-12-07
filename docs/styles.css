@@ -2420,3 +2420,11 @@ details.evc>summary h2{margin:0}details.evc[open]>summary{margin-bottom:10px}det
 @media (hover:hover){.athint{display:none}}
 .att .aiw{max-height:220px}
 @media (hover:hover){.aiw .aix{position:static;opacity:1;width:34px;height:auto;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:block}.aiw .aibg{right:40px}}
+/* Perfil carga-velocidad (7/12) */
+.wxv.lvb{background:var(--surface-2);color:var(--ink)}.wxv.lvb.sm{margin:0 0 8px;font-size:13px;padding:7px 13px 7px 10px}
+.lvk{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.lvk div{background:var(--surface-2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column}
+.lvk span{font-size:12px;color:var(--muted)}.lvk b{font-size:22px;letter-spacing:-.02em}.lvk em{font-style:normal;font-size:12px;color:var(--muted)}
+.lvsvg{width:100%;height:auto;background:var(--surface-2);border-radius:12px}.lvsvg .ax{stroke:var(--line);stroke-width:1.5}.lvsvg .ln{stroke:var(--accent);stroke-width:2.5}
+.lvsvg .pt{fill:var(--ink)}.lvsvg .rm{fill:var(--accent)}.lvsvg .hoy{stroke:#2a5f9e;stroke-width:1.5;stroke-dasharray:4 3}.lvsvg .tx{font-size:10px;fill:var(--muted)}.lvsvg .tl{font-size:11px;font-weight:700;fill:var(--accent)}
+.sheet .lvsvg,.lvsvg{display:block;width:100% !important;height:auto !important;max-width:none;max-height:none}
+.lvsvg{flex:none;aspect-ratio:320/190}
