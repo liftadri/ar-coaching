@@ -1367,6 +1367,18 @@ function openVideo(url, nombre) {
 const wkGroups = exs => { const G = []; exs.forEach((e, ei) => { const b = String(e.bloque || "").trim(); const m = b.match(/^([A-Z])\d*$/i); const key = m ? m[1].toUpperCase() : b.toLowerCase(); const last = G[G.length - 1]; if (last && last.key === key) last.idx.push(ei); else G.push({ key, nombre: m ? ({ P: "Potencia" })[key] || "" : b.replace(/^bloque\s+[a-z0-9]+\s*:\s*/i, "").trim(), idx: [ei] }); });
   // Solo agrupa si son bloques de verdad: más de uno y que la mayoría tenga varios ejercicios o un nombre (no «1», «2», «4A»…)
   if (G.length < 2 || G.some(g => !g.key) || G.filter(g => g.idx.length === 1 && !/[a-zá-ú]{3}/i.test(g.nombre)).length > G.length / 2) return null; G.forEach((g, i) => g.letra = String.fromCharCode(65 + i)); return G; };
+// Superseries (8/12/2026): ejercicios seguidos con la misma letra y número (A1, A2…) o un bloque llamado superserie, biserie, triserie o circuito
+const SUP_RX = /super\s*-?serie|bi\s*-?serie|tri\s*-?serie|circuito/i;
+function supRuns(exs) {
+  const out = []; let i = 0;
+  while (i < exs.length) { const b = String(exs[i].bloque || "").trim(); const m = b.match(/^([A-Z])(\d+)$/i); let j = i + 1;
+    if (m) { while (j < exs.length) { const m2 = String(exs[j].bloque || "").trim().match(/^([A-Z])(\d+)$/i); if (!m2 || m2[1].toUpperCase() !== m[1].toUpperCase()) break; j++; } }
+    else if (SUP_RX.test(b)) { while (j < exs.length && String(exs[j].bloque || "").trim() === b) j++; }
+    out.push(j - i >= 2 ? { sup: true, idx: Array.from({ length: j - i }, (_, k) => i + k) } : { sup: false, idx: [i] }); i = j; }
+  return out;
+}
+const supNombre = n => n === 2 ? "Superserie" : n === 3 ? "Triserie" : "Circuito";
+const supWrap = (idx, html) => `<div class="wsup" data-n="${idx.length}"><div class="wsuph"><b>🔗 ${supNombre(idx.length)}</b><span>Haz una serie de cada ejercicio seguidas, sin descanso entre ellos. Descansa al terminar la ronda y repite.</span></div>${html}</div>`;
 // Texto de notas por párrafos: si un párrafo empieza con una línea corta sin punto, va como subtítulo
 // Texto legible a partir de cualquier nota (también las antiguas): un párrafo por bloque, una idea por línea,
 // listas con «·» en líneas, frases largas separadas, y 8' / 30'' como «8 min» / «30 s».
@@ -1555,10 +1567,12 @@ async function viewWorkout(id) {
   ${testBanner(c, a.titulo)}
   ${c.calentamiento || notas || c.objetivo ? `<details class="card wkinfo"><summary>Calentamiento y notas</summary>${c.objetivo ? `<p class="ntp"><b>Objetivo</b>${esc(c.objetivo)}</p>` : ""}${c.calentamiento ? `<p class="ntp"><b>Calentamiento</b>${esc(txtParas(c.calentamiento).map(p => [p.head, ...p.ls].filter(Boolean).join("\n")).join("\n"))}</p>` : ""}${notas ? notasHtml(notas) : ""}</details>` : ""}
   <form id="f-workout" data-id="${esc(id)}" class="wkform">
-  ${(() => { const G = wkGroups(exs); if (!G) return exs.map((e, ei) => exNotaWrap(ei, draft, exHtml(e, ei))).join("");
+  ${(() => { const G = wkGroups(exs); const runs = supRuns(exs); const one = ei => exNotaWrap(ei, draft, exHtml(exs[ei], ei));
+    const pinta = idx => runs.filter(r => r.idx.some(i => idx.includes(i))).map(r => { const ii = r.idx.filter(i => idx.includes(i)); return r.sup && ii.length >= 2 ? supWrap(ii, ii.map(one).join("")) : ii.map(one).join(""); }).join("");
+    if (!G) return pinta(exs.map((_, i) => i));
     const exOk = (e, ei) => { const n = e.series && e.series.length ? e.series.length : seriesOf(e.sxr); if (!n) return !!(draft[`${ei}-done`] || {}).hecho; for (let si = 0; si < n; si++) if (!(draft[`${ei}-${si}`] || {}).ok) return false; return true; };
     return G.map(g => { const d = g.idx.filter(i => exOk(exs[i], i)).length, n = g.idx.length, op = g.idx.includes(S.wkOpen);
-      return `<details class="wblk"${op ? " open" : ""}><summary class="wkbh"><span class="wkbl">${g.letra}</span><span class="wkbn">${esc(g.nombre || "Bloque " + g.letra)}</span><span class="wkbc${d >= n ? " ok" : ""}" data-n="${n}">${d >= n ? "✓ " : ""}${d}/${n}</span><span class="wxchev" aria-hidden="true"></span></summary><div class="wkbb">${g.idx.map(i => exNotaWrap(i, draft, exHtml(exs[i], i))).join("")}</div></details>`; }).join(""); })()}
+      return `<details class="wblk"${op ? " open" : ""}><summary class="wkbh"><span class="wkbl">${g.letra}</span><span class="wkbn">${esc(g.nombre || "Bloque " + g.letra)}${runs.some(r => r.sup && g.idx.filter(i => r.idx.includes(i)).length >= 2) ? ` <span class="wsupc">🔗 ${supNombre(Math.max(...runs.filter(r => r.sup).map(r => g.idx.filter(i => r.idx.includes(i)).length)))}</span>` : ""}</span><span class="wkbc${d >= n ? " ok" : ""}" data-n="${n}">${d >= n ? "✓ " : ""}${d}/${n}</span><span class="wxchev" aria-hidden="true"></span></summary><div class="wkbb">${pinta(g.idx)}</div></details>`; }).join(""); })()}
   <input type="hidden" name="rpe"><input type="hidden" name="com">
   <p class="wkhelp">Toca ✓ al acabar cada serie. Si dejas una casilla vacía se usa el número gris. RIR: repeticiones que aún podías hacer con buena técnica.</p>
   <div class="wkend"><button type="button" class="btn pri block" data-act="w-fin">Terminar entreno</button></div>
@@ -1579,7 +1593,16 @@ function setOk(btn) {
   const o = d[btn.dataset.k] || {}; o.ok = on; d[btn.dataset.k] = o; d.tl = Date.now(); if (!d.t0) d.t0 = d.tl;
   try { localStorage.setItem(draftKey(f.dataset.id), JSON.stringify(d)); } catch { }
   wkProgress(row.closest(".ex.wx"), on);
-  if (on) { try { navigator.vibrate && navigator.vibrate(30); } catch { } const r = row.closest("[data-rest]") && row.matches("[data-rest]") ? row : row.closest("[data-rest]"); const s2 = r ? +r.dataset.rest : 0; const ex = row.closest("[data-exn]"); const next = [...row.parentElement.children].slice([...row.parentElement.children].indexOf(row) + 1).some(x => !x.classList.contains("done")); if (s2 && next) restStart(s2, ex ? ex.dataset.exn : "Descanso"); }
+  if (on) { try { navigator.vibrate && navigator.vibrate(30); } catch { } const r = row.closest("[data-rest]") && row.matches("[data-rest]") ? row : row.closest("[data-rest]"); const s2 = r ? +r.dataset.rest : 0; const ex = row.closest("[data-exn]"); const next = [...row.parentElement.children].slice([...row.parentElement.children].indexOf(row) + 1).some(x => !x.classList.contains("done"));
+    const sup = row.closest(".wsup");
+    if (sup) { // superserie: de un ejercicio al siguiente sin descanso; al cerrar la ronda, descanso y vuelta al primero
+      const mem = [...sup.querySelectorAll(".ex.wx")]; const j = mem.indexOf(row.closest(".ex.wx")); const pend = x => x.querySelector(".set:not(.done):not(.t-aprox), .pset:not(.done):not(.t-aprox)");
+      const ir = x => { if (!x) return; const d = x.querySelector(".wxd"); if (d) d.open = true; const p = pend(x); x.classList.add("wsupnow"); setTimeout(() => x.classList.remove("wsupnow"), 1400); setTimeout(() => (p || x).scrollIntoView({ behavior: "smooth", block: "center" }), 250); };
+      const sig = mem.slice(j + 1).find(pend); const quedan = mem.some(pend);
+      if (sig) ir(sig);
+      else if (quedan) { const rs = Math.max(0, ...mem.map(x => +x.dataset.rest || 0)); if (rs) restStart(rs, "Descanso · " + supNombre(mem.length).toLowerCase()); ir(mem.find(pend)); }
+      return; }
+    if (s2 && next) restStart(s2, ex ? ex.dataset.exn : "Descanso"); }
 }
 function wkProgress(ex, justDone) {
   if (!ex) return; const c = ex.querySelector(".wxc"); if (!c) return;
@@ -3741,7 +3764,7 @@ async function cxSemana(c, pl) {
       ${cc.objetivo ? `<p class="cxobj"><b>Objetivo</b> · ${esc(cc.objetivo)}</p>` : ""}${r && r.comentario ? `<p class="cxobj"><b>Comentario</b> · «${esc(r.comentario)}»</p>` : ""}
       <div class="cxsact"><button class="btn sm" data-act="asig-edit" data-id="${esc(x.id)}">Editar</button><button class="btn sm" data-act="ses-mover" data-id="${esc(x.id)}">Mover</button><button class="btn sm" data-act="ses-dup" data-id="${esc(x.id)}">Duplicar</button></div>
       <div class="cxsin">${cc.calentamiento ? `<details class="cxex"><summary><div class="grow"><b>Calentamiento</b><span>${esc(String(cc.calentamiento).split("\n")[0].slice(0, 60))}</span></div><span class="wxchev" aria-hidden="true"></span></summary><div class="cxexb"><p class="small" style="white-space:pre-wrap;margin:0">${esc(cc.calentamiento)}</p></div></details>` : ""}
-      ${grupos.map(g => `<div class="cxbl"><div class="cxblh"><span class="l">${esc(g.k.length === 1 ? g.k : g.k.slice(0, 1).toUpperCase())}</span><h4>${esc(g.k.length === 1 ? BLK[g.k] ? `Bloque ${g.k}` : g.k : g.k)}</h4></div>
+      ${grupos.map(g => `<div class="cxbl"><div class="cxblh"><span class="l">${esc(g.k.length === 1 ? g.k : g.k.slice(0, 1).toUpperCase())}</span><h4>${esc(g.k.length === 1 ? BLK[g.k] ? `Bloque ${g.k}` : g.k : g.k)}${g.items.length >= 2 && g.items.every(([e]) => /^[A-Z]\d+$/i.test(String(e.bloque || "").trim())) ? ` · 🔗 ${supNombre(g.items.length)}` : ""}</h4></div>
         ${g.items.map(([e, i]) => { const av = exAvisos(e, i, exs); const hechos = r ? (r.sets || []).filter(s => s.ejercicio === e.nombre && !esAprox(s)) : null; const u = ultima(e.nombre);
           const vv = vids.filter(v => v.assignment_id === x.id && v.ejercicio === e.nombre);
           return `<details class="cxex"${vv.some(v => v.estado === "nuevo") ? " open" : ""}><summary><div class="grow"><b>${esc(e.nombre)}${/test|3rm|1rm/i.test(`${e.nombre} ${e.bloque || ""}`) ? ` <span class="tag t">Test</span>` : ""}${e.grabar ? ` <span class="tag cam">🎥 Pedido</span>` : ""}</b><span>${r ? (hechos.length ? `Hecho ${hechos.length} de ${exN(e)} series` : "No registrado") : esc(exSum(e))}</span></div>${r && hechos.length < exN(e) && exN(e) ? `<span class="chip warn">${exN(e) - hechos.length} menos</span>` : ""}${vv.some(v => v.estado === "nuevo") ? `<span class="chip acc">🎥 Nuevo</span>` : vv.length ? `<span class="chip">🎥 Visto</span>` : ""}${av.length ? `<span class="cxwarn" title="${esc(av.join(". "))}">!</span>` : ""}${r ? "" : flecha(e)}<span class="wxchev" aria-hidden="true"></span></summary>
