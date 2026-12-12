@@ -2436,3 +2436,6 @@ details.evc>summary h2{margin:0}details.evc[open]>summary{margin-bottom:10px}det
 .wsup .ex.wx.wsupnow{outline:2.5px solid var(--accent);outline-offset:2px;transition:outline-color .3s}
 .wsupc{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:2px 8px;vertical-align:2px}
 button.wkclock{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}button.wkclock:active{transform:scale(.96)}
+/* Carga recomendada en pequeño (12/12) */
+.prec{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;margin:2px 0 6px 0;font-size:12.5px;color:var(--muted)}.prec b{color:var(--accent);font-weight:700}.prec span{font-size:11.5px}
+.pset .prec{margin-left:30px}
