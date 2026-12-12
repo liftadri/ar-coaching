@@ -1875,7 +1875,7 @@ function presClient(e, ei, prev, draft, wo) {
     // En gris solo lo que se pide: la variable dependiente (lo que no se prescribe) va vacía para no sugestionar
     let kgPh = x.kg || (cols.includes("pct") && x.pct && rm ? fmt(r125(rm * x.pct / 100)) : "") || (pg && pg.kg != null ? pg.kg : "") || "–";
     const top = (x.tipo === "backoff" && topI >= 0 && x.rel ? ` data-rel="${esc(x.rel)}" data-ei="${ei}"` : "") + (x.kg || (cols.includes("pct") && x.pct && rm) || (x.tipo === "backoff" && x.rel) ? " data-plan" : "");
-    const inp = (f, ph, mode = "decimal", extra = "") => `<label><span>${ph}</span><input inputmode="${mode}" data-k="${k}" data-f="${f}" value="${esc(dv[f] ?? "")}" placeholder="${esc(f === "kg" ? kgPh : (x[f] != null && String(x[f]).trim() !== "" ? String(x[f]).replace(/-/g, "–") : "–"))}"${extra} aria-label="${ph} serie ${si + 1}"></label>`;
+    const inp = (f, ph, mode = "decimal", extra = "") => `<label><span>${ph}</span><input inputmode="${mode}" data-k="${k}" data-f="${f}" value="${esc(dv[f] ?? "")}" placeholder="${esc(f === "kg" ? kgPh : (f === "reps" && serieDep(x, cols) === "reps") || (f !== "reps" && serieDep(x, cols) === "ef") ? "–" : (x[f] != null && String(x[f]).trim() !== "" ? String(x[f]).replace(/-/g, "–") : "–"))}"${extra} aria-label="${ph} serie ${si + 1}"></label>`;
     return `<div class="pset t-${esc(x.tipo)}${dv.ok ? " done" : ""}" data-rest="${restSecs(x.desc || e.descanso)}"><div class="pl"><span class="n">${si + 1}</span>${x.tipo !== "normal" ? `<span class="ptag">${esc(({ top: "Serie pesada", backoff: "Más ligera", iso: "Isométrico", amrap: "Reps máximas" })[x.tipo] || pTipo(x.tipo))}</span>` : ""}<span class="pt">${esc(presTarget(x, cols, { rm, test: esTestEj(e) }))}</span></div>${x.nota ? `<div class="tiny muted pnote">${esc(x.nota)}</div>` : ""}
       <div class="pin">${inp("kg", "Kg", "decimal", (si === topI ? ` data-top data-ei="${ei}"` : "") + top)}${inp("reps", x.tipo === "iso" ? "Seg." : x.tipo === "cluster" ? "Reps tot." : "Reps", "numeric")}${sinEsfuerzo(x, e) ? "" : inp(eff[0], eff[1], "decimal")}${cols.includes("vel") || cols.includes("vl") ? inp("vel", "m/s", "decimal") : ""}${okBtn(k, dv.ok)}</div>${x.tipo === "drop" ? `<div class="pin pdrop"><span class="pdl">Bajada sin descanso</span><label><span>Kg</span><input inputmode="decimal" data-k="${k}" data-f="dkg" value="${esc(dv.dkg ?? "")}" placeholder="${esc(dropKg(x) != null ? fmt(dropKg(x)) : "kg")}" aria-label="Kg de la bajada, serie ${si + 1}"></label><label><span>Reps</span><input inputmode="numeric" data-k="${k}" data-f="dreps" value="${esc(dv.dreps ?? "")}" placeholder="${esc(x.drop_reps || "máx")}" aria-label="Reps de la bajada, serie ${si + 1}"></label></div>` : ""}</div>`;
   }).join("");
@@ -2430,7 +2430,7 @@ const sxrHuman = t => { const ps = []; String(t || "").split(/\s+\+\s+/).map(sxr
 const efTxt = v => { v = String(v || "").trim().replace(/(\d)-(\d)/g, "$1–$2"); if (!v || v === "—" || v === "-") return ""; return /^[\d.,–\s]+$/.test(v) ? "RIR " + v : v.replace(/^intenci[oó]n m[aá]x\.?$/i, "Máxima intención"); };
 function exMeta(e) {
   const ss = e.series && e.series.length ? e.series : null; let l1, ef = "";
-  if (ss) { l1 = presHuman(e); const w = ss.filter(x => x.tipo !== "aprox" && !sinEsfuerzo(x, e)); const pick = k => { const v = [...new Set(w.map(x => String(x[k] ?? "").trim()))]; return v.length === 1 && v[0] ? v[0] : ""; }; const rir = pick("rir"), rpe = pick("rpe"), es = pick("rpe_e"); ef = rir ? "RIR " + rir : rpe ? "RPE " + rpe : es ? `Esfuerzo ${es}/10` : ""; }
+  if (ss) { l1 = presHuman(e); const w = ss.filter(x => x.tipo !== "aprox" && !sinEsfuerzo(x, e) && serieDep(x, e.cols || []) !== "ef"); const pick = k => { const v = [...new Set(w.map(x => String(x[k] ?? "").trim()))]; return v.length === 1 && v[0] ? v[0] : ""; }; const rir = pick("rir"), rpe = pick("rpe"), es = pick("rpe_e"); ef = rir ? "RIR " + rir : rpe ? "RPE " + rpe : es ? `Esfuerzo ${es}/10` : ""; }
   else { l1 = sxrHuman(e.sxr); ef = esTestEj(e) ? "" : efTxt(e.rir); }
   const rs = restSecs(e.descanso); const l2 = [ef, rs ? "Descanso " + restLong(rs) : ""].filter(Boolean).join(" · ");
   return [l1, l2].filter(Boolean).join("\n");
@@ -2447,17 +2447,27 @@ function presSummary(p) {
 // Texto del objetivo de una serie para el cliente
 // Drop set: siempre con bajada de carga. Si la programación no trae drop_kg, se calcula un 30 % menos.
 const dropKg = x => { const d = num(x.drop_kg); if (d != null) return d; const k = num(x.kg); if (k == null) return null; const st = k >= 40 ? 2.5 : 1; return Math.max(st, Math.round(k * 0.7 / st) * st); };
+// Variable dependiente de una serie: si vienen carga, reps y esfuerzo a la vez, una sobra y no se enseña (12/12/2026)
+// reps exactas → el esfuerzo es el resultado · rango de reps → las reps son el resultado
+function serieDep(x, cols) {
+  if (!x || esAprox(x) || x.tipo === "amrap" || x.tipo === "iso" || x.tipo === "cluster" || x.tipo === "drop") return "";
+  const carga = (cols.includes("kg") || x.kg) && x.kg != null && String(x.kg).trim() !== "" || (cols.includes("pct") && x.pct) || (x.tipo === "backoff" && x.rel);
+  const ef = [x.rir, x.rpe, x.rpe_e].some(v => v != null && String(v).trim() !== ""); const r = String(x.reps ?? "").trim();
+  if (!carga || !ef || !r) return "";
+  return /[-–]/.test(r) ? "reps" : "ef";
+}
 function presTarget(x, cols, ctx = {}) {
+  const dep = serieDep(x, cols);
   const p = [];
   if (x.tipo === "cluster") p.push(`${x.cl_n || "?"} bloques × ${x.cl_r || "?"} reps${x.cl_p ? ` · ${x.cl_p}″ entre bloques` : ""}`);
   else if (x.tipo === "iso") p.push(`${x.reps || "?"} s`);
   else if (x.tipo === "amrap") p.push(`máximas reps${x.reps ? " (≥ " + x.reps + ")" : ""}`);
-  else if (x.reps) p.push(`${x.reps} reps`);
-  if (cols.includes("kg") && x.kg) p.push(`${x.kg} kg`);
+  else if (x.reps && dep !== "reps") p.push(`${x.reps} ${String(x.reps).trim() === "1" ? "rep" : "reps"}`);
+  if (cols.includes("kg") && x.kg) p.push(`${num(x.kg) != null ? fmt(num(x.kg), 2) : x.kg} kg`);
   if (x.tipo === "drop") { const d = dropKg(x); p.push(d != null && x.kg ? `sin descanso baja a ${fmt(d)} kg${x.drop_reps ? " y haz " + x.drop_reps + " reps" : " hasta casi el fallo"}` : "sin descanso baja un 30 % la carga y sigue hasta casi el fallo"); }
   if (cols.includes("pct") && x.pct) p.push(`${x.pct} % 1RM${ctx.rm ? ` ≈ ${fmt(Math.round(ctx.rm * x.pct / 100 / 1.25) * 1.25)} kg` : ""}`);
   if (x.tipo === "backoff" && x.rel) p.push(`${x.rel} % de la serie pesada`);
-  const noEf = x.tipo === "amrap" || (ctx.test && !esAprox(x));
+  const noEf = x.tipo === "amrap" || (ctx.test && !esAprox(x)) || dep === "ef";
   if (!noEf && cols.includes("rir") && x.rir !== "" && x.rir != null) p.push(`RIR ${x.rir}`);
   if (!noEf && cols.includes("rpe") && x.rpe) p.push(`RPE ${x.rpe}`);
   if (!noEf && cols.includes("rpe_e") && x.rpe_e) p.push(`esfuerzo ${x.rpe_e}/10`);
@@ -3712,6 +3722,7 @@ const exN = e => exEf(e).length || (num(String(e.sxr || "").split(/[×x]/)[0]) |
 function exAvisos(e, i, exs) {
   const out = []; const sr = e.series || [];
   if (sr.some(s => num(s.rir) > 3) || (!sr.length && num(e.rir) > 3)) out.push("Hay un RIR por encima de 3: pautarlo con RPE");
+  if (sr.some(s => serieDep(s, e.cols || []))) out.push("Lleva carga, reps y esfuerzo a la vez: sobra la variable dependiente (al cliente no se le enseña)");
   if (sr.some(s => sinEsfuerzo(s, e) && [s.rir, s.rpe, s.rpe_e].some(v => v != null && v !== "")) || (!sr.length && esTestEj(e) && e.rir)) out.push("Lleva RIR o RPE en un test o en una serie al máximo de reps: ahí solo van kilos y reps");
   if (sr.some(s => num(s.kg) != null) && e.prog && e.prog !== "") out.push("Lleva kilos en las series y progresión automática a la vez");
   const esTest = x => /test|3rm|1rm|5rm/i.test(`${x.nombre} ${x.bloque || ""}`);
