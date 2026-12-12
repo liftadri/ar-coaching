@@ -1576,8 +1576,25 @@ async function viewWorkout(id) {
   <input type="hidden" name="rpe"><input type="hidden" name="com">
   <p class="wkhelp">Toca ✓ al acabar cada serie. Si dejas una casilla vacía se usa el número gris. RIR: repeticiones que aún podías hacer con buena técnica.</p>
   <div class="wkend"><button type="button" class="btn pri block" data-act="w-fin">Terminar entreno</button></div>
-  </form>`, { back: "entreno", noTabs: true, sub, right: exs.length ? `<span class="wkclock" aria-label="Tiempo de entreno"><i></i><b id="w-dur">${esc(clockTxt(draft))}</b></span>` : "" });
+  </form>`, { back: "entreno", noTabs: true, sub, right: exs.length ? `<button type="button" class="wkclock" data-act="w-clock" data-id="${esc(id)}" aria-label="Tiempo de entreno, toca para ver opciones"><i></i><b id="w-dur">${esc(clockTxt(draft))}</b></button>` : "" });
   keepAwake(true); restResume(); clearInterval(S.durT); S.durT = setInterval(durTick, 1000);
+}
+// Tocar el cronómetro: seguir, poner el tiempo a cero o cancelar el entreno (por si se empezó sin querer)
+function wClock(id) {
+  let d = {}; try { d = JSON.parse(localStorage.getItem(draftKey(id)) || "{}"); } catch { }
+  const n = Object.keys(d).filter(k => /^\d+-/.test(k) && d[k] && (d[k].ok || d[k].kg || d[k].reps || d[k].hecho || d[k].t)).length;
+  sheet(`<h2>Tiempo de entreno</h2><p class="small muted" style="margin:-4px 0 0">${n ? `Llevas ${n} ${n === 1 ? "dato apuntado" : "datos apuntados"}.` : "Aún no has apuntado nada."}</p>
+  <div style="display:flex;flex-direction:column;gap:10px">
+  <button type="button" class="btn pri block" data-act="close">Seguir entrenando</button>
+  <button type="button" class="btn block" data-act="w-cero" data-id="${esc(id)}">Poner el tiempo a cero</button>
+  <button type="button" class="btn block danger" data-act="w-cancel" data-id="${esc(id)}">Cancelar entreno</button>
+  ${n ? `<p class="tiny muted" style="margin:0">Al cancelar se borra lo que has apuntado en este entreno. No se guarda nada.</p>` : `<p class="tiny muted" style="margin:0">Al cancelar vuelves a la pantalla de antes de empezar y el tiempo se para.</p>`}</div>`);
+}
+function wCancelar(id, cero) {
+  let d = {}; try { d = JSON.parse(localStorage.getItem(draftKey(id)) || "{}"); } catch { }
+  if (cero) { d.t0 = Date.now(); d.tl = d.t0; delete d.tf; try { localStorage.setItem(draftKey(id), JSON.stringify(d)); } catch { } sheet(""); const b = $("#w-dur"); if (b) b.textContent = clockTxt(d); toast("Tiempo a cero"); return; }
+  try { localStorage.removeItem(draftKey(id)); } catch { }
+  clearInterval(S.durT); S.durT = null; restStop(); keepAwake(false); sheet(""); toast("Entreno cancelado. No se ha guardado nada"); viewWorkout(id);
 }
 function wStart(id) { let d = {}; try { d = JSON.parse(localStorage.getItem(draftKey(id)) || "{}"); } catch { } d.t0 = Date.now(); d.tl = d.t0; delete d.tf; try { localStorage.setItem(draftKey(id), JSON.stringify(d)); } catch { } if (beep.c && beep.c.state === "suspended") beep.c.resume(); viewWorkout(id); }
 function setOk(btn) {
@@ -5258,6 +5275,9 @@ document.addEventListener("click", async ev => {
       case "day-open": if (a.closest(".cxbody")) { const d = a.dataset.d; S.coach.wk = monday(d); S.coach.wd = d; await cxGo("prog", "semana"); window.scrollTo(0, 0); break; } await openDay(a.dataset.d); break;
       case "go-tab": S.coach.tabFix = true; S.coach.tab = a.dataset.t; S.coach.cid = null; if (location.hash === "#c-" + a.dataset.cid) route(); else location.hash = "c-" + a.dataset.cid; break;
       case "lv-ver": { const n = a.dataset.n; const box = a.closest(".ex.wx"); let kg = null; if (box) { const ks = [...box.querySelectorAll('[data-f="kg"]')].map(i => num(i.value || i.placeholder)).filter(v => v != null && v > 0); if (ks.length) kg = Math.max(...ks); } if (!kg && a.dataset.kg) kg = num(a.dataset.kg); lvVer(n, kg); break; }
+      case "w-clock": wClock(a.dataset.id); break;
+      case "w-cero": wCancelar(a.dataset.id, true); break;
+      case "w-cancel": { const b = a; if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Toca otra vez para cancelar"; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ""; b.textContent = "Cancelar entreno"; } }, 4000); break; } wCancelar(a.dataset.id, false); break; }
       case "go-ctx": { const d = a.dataset; S.coach.tabFix = true; S.coach.tab = d.t; S.coach.csub = { ...(S.coach.csub || {}) }; if (d.s) S.coach.csub[d.t] = d.s; if (d.ev) { S.coach.evoFocus = d.ev; S.coach.evoOpen = d.ev; } if (d.sw) S.coach.sw = { ...(S.coach.sw || {}), recup: d.sw }; if (d.d) { S.coach.goWk = monday(d.d); S.coach.goWd = d.d; S.coach.scrollSel = ".cxws"; } S.coach.cid = null; if (location.hash === "#c-" + d.cid) route(); else location.hash = "c-" + d.cid; break; }
       case "at-more": { const w = a.closest(".aiw"); const op = !w.classList.contains("open"); document.querySelectorAll(".aiw.open").forEach(x => { x.classList.remove("open"); x.querySelector(".ai").style.transform = ""; }); if (op) { w.classList.add("open"); w.querySelector(".ai").style.transform = "translateX(-168px)"; } break; }
       case "at-hide": case "at-later": atOcultar(a.closest(".aiw"), act === "at-later"); break;
