@@ -197,6 +197,7 @@ const ICON = {
   comunidad: svg('<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12"/>'),
   euro: svg('<path d="M18 6.5A7 7 0 1 0 18 17.5"/><path d="M4 10h10M4 14h10"/>'),
   bell: svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/>'),
+  rev: svg('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 12l2 2 4-4"/>'),
   hoy: svg('<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'),
   cal: svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
   entreno: svg('<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>'),
@@ -503,18 +504,18 @@ async function doNueva(f) {
 
 /* ================= Navegación ================= */
 const CLIENT_TABS = [["hoy", "Hoy", "hoy"], ["cal", "Calendario", "cal"], ["entreno", "Entreno", "entreno"], ["nutri", "Nutrición", "nutri"], ["progreso", "Progreso", "progreso"]];
-const COACH_TABS = [["inicio", "Inicio", "hoy"], ["c", "Clientes", "clientes"], ["lib", "Librería", "lib"], ["tablon", "Comunidad", "comunidad"], ["cobros", "Cobros", "euro"], ["mas", "Perfil", "mas"]];
-const isCoachHash = h => ["inicio", "c", "lib", "tablon", "cobros", "opiniones"].includes(h) || h.startsWith("c-") || h.startsWith("lib-") || h.startsWith("mz-");
+const COACH_TABS = [["inicio", "Inicio", "hoy"], ["c", "Clientes", "clientes"], ["rev", "Revisiones", "rev"], ["lib", "Librería", "lib"], ["tablon", "Comunidad", "comunidad"], ["cobros", "Cobros", "euro"], ["mas", "Perfil", "mas"]];
+const isCoachHash = h => ["inicio", "c", "rev", "lib", "tablon", "cobros", "opiniones"].includes(h) || h.startsWith("rev-") || h.startsWith("c-") || h.startsWith("lib-") || h.startsWith("mz-");
 function grow(t) { if (!t || t.closest("[hidden]")) return; t.style.height = "auto"; let h = t.scrollHeight; if (!t.value && t.placeholder) { t.value = t.placeholder; h = Math.max(h, t.scrollHeight); t.value = ""; } const cap = Math.max(160, Math.min(460, Math.round(window.innerHeight * .5))); t.style.height = Math.min(Math.max(h + 2, 64), cap) + "px"; t.classList.toggle("tscroll", h + 2 > cap); }
 function shell(title, body, opts = {}) {
   const coach = S.me.role === "coach";
   const v = S.view; document.body.classList.toggle("is-coach", coach);
   S.backTo = coach ? ((opts.crumb || []).filter(c => c[0]).slice(-1)[0] || [null])[0] : (opts.back || null);
   if (coach) {
-    const cur = v === "c" || v.startsWith("c-") ? "c" : v.startsWith("lib") ? "lib" : v;
+    const cur = v === "c" || v.startsWith("c-") ? "c" : v.startsWith("lib") ? "lib" : v.startsWith("rev") ? "rev" : v;
     const crumb = opts.crumb || [[null, title]];
     $("#app").innerHTML = `<header class="hnav"><a class="hlogo" href="#inicio" aria-label="Inicio"><img src="./icon-192.png" alt=""></a>
-    <nav class="hmenu" aria-label="Secciones">${COACH_TABS.filter(t => t[0] !== "mas").map(([k, l, i]) => `<button data-act="go" data-h="${k}" aria-current="${cur === k}">${ICON[i]}<span>${l}</span></button>`).join("")}</nav>
+    <nav class="hmenu" aria-label="Secciones">${COACH_TABS.filter(t => t[0] !== "mas").map(([k, l, i]) => `<button data-act="go" data-h="${k}" aria-current="${cur === k}">${ICON[i]}<span>${l}</span>${k === "rev" && S.rvN ? `<i class="nbdg">${S.rvN}</i>` : ""}</button>`).join("")}</nav>
     <span class="grow"></span><button class="hme" data-act="go" data-h="mas" aria-label="Tu perfil" aria-current="${cur === "mas"}">${avatar(S.me.nombre || "A", "dark", S.me.role === "client" ? S.me.cid : null)}</button></header>
     <div class="crumb"><div class="crumbin">${S.backTo ? `<button class="cback" data-act="go-back" aria-label="Volver">‹</button>` : ""}${crumb.map(([h, l, av], k) => `${k ? `<span class="sep">/</span>` : ""}${h ? `<a href="#${esc(h)}">${esc(l)}</a>` : `<b>${av ? avatar(l, "xs") : ""}${esc(l)}</b>`}`).join("")}${opts.sub ? `<span class="csub">${esc(opts.sub)}</span>` : ""}<span class="grow"></span>${opts.right || ""}</div></div>
     <main class="wide" id="main">${body}</main>`;
@@ -549,6 +550,8 @@ async function route() {
       if (h.startsWith("mz-")) return await viewMeso(h);
       if (h.startsWith("c-")) return await viewCoachClient(decodeURIComponent(h.slice(2)));
       if (h === "c") return await viewCoachList();
+      if (h === "rev") return await viewRev();
+      if (h.startsWith("rev-")) return await viewRevCli(decodeURIComponent(h.slice(4)));
       if (h === "lib") return await viewLib();
       if (h.startsWith("lib-w-")) return await viewLibWorkout(h.slice(6));
       if (h.startsWith("lib-p-")) return await viewLibProgram(h.slice(6));
@@ -2570,6 +2573,7 @@ async function newExercisesFrom(c) { // añade a la librería los ejercicios esc
 
 /* ================= Entrenador: Inicio ================= */
 async function viewInicio() {
+  if (S.rvN == null) rvCount();
   loading("Inicio"); const t = today(); const sinceTs = new Date(Date.now() - 7 * 864e5).toISOString();
   const WKC = WK.map(([k]) => k).join(",");
   const t35 = addDays(t, -35);
@@ -5652,3 +5656,308 @@ function hideSplash() {
 }
 setTimeout(hideSplash, 9000);
 init().finally(hideSplash);
+
+/* ================= Revisiones (13/12/2026) =================
+   Pestaña del entrenador para hacer o corregir la revisión semanal de cada cliente con toques.
+   Semana revisada: de viernes a domingo, la semana en curso; de lunes a jueves, la anterior.
+   Borrador en «reviews» (privado, datos.mesa); al publicar se escribe el informe en «reports»
+   y los cambios en la programación de la semana siguiente («assignments»).
+   Botón IA: deja la revisión en cola (reviews.estado = "cola"); una tarea programada de Claude la prepara como borrador. */
+const RV = { m: null };
+function rvSem(t = today()) { const ini = dow(t) >= 5 ? monday(t) : addDays(monday(t), -7); return { ini, fin: addDays(ini, 6), nIni: addDays(ini, 7), nFin: addDays(ini, 13) }; }
+const rvEstado = (rv, rp) => rp && rp.publicado ? "env" : rv && rv.estado === "cola" ? "cola" : (rv && ["analizada", "borrador", "publicada"].includes(rv.estado)) || (rp && !rp.publicado) ? "borr" : "pend";
+async function rvCount() {
+  try { const { ini, fin } = rvSem(); if (dow(today()) < 5 && dow(today()) > 2) { S.rvN = 0; return 0; }
+    const [cl, rv, rp, as] = await Promise.all([S.coach.list ? Promise.resolve(S.coach.list) : loadClients(), q(sb.from("reviews").select("client_id,estado").eq("fecha", fin)), q(sb.from("reports").select("client_id,publicado").eq("fecha", fin)), q(sb.from("assignments").select("client_id").eq("tipo", "workout").gte("fecha", ini).lte("fecha", fin))]);
+    const con = new Set(as.map(a => a.client_id)); S.rvN = cl.filter(c => c.estado === "activo" && con.has(c.id) && rvEstado(rv.find(r => r.client_id === c.id), rp.find(r => r.client_id === c.id)) === "pend").length;
+    document.querySelectorAll('.hmenu [data-h="rev"]').forEach(b => { b.querySelector(".nbdg")?.remove(); if (S.rvN) b.insertAdjacentHTML("beforeend", `<i class="nbdg">${S.rvN}</i>`); });
+    return S.rvN; } catch (e) { console.warn("rvCount", e); return 0; }
+}
+async function viewRev() {
+  loading("Revisiones"); const { ini, fin } = rvSem();
+  const [cl, rv, rp, as, wl] = await Promise.all([loadClients(), q(sb.from("reviews").select("id,client_id,estado,datos,updated_at").eq("fecha", fin)), q(sb.from("reports").select("id,client_id,publicado,publicado_en,autor").eq("fecha", fin)),
+    q(sb.from("assignments").select("client_id,tipo,hecho,visible,fecha").in("tipo", ["workout", "cardio"]).gte("fecha", ini).lte("fecha", fin)), q(sb.from("wellness").select("client_id,molestia_zona").gte("fecha", ini).lte("fecha", fin))]);
+  const act = cl.filter(c => c.estado === "activo" || as.some(a => a.client_id === c.id));
+  const g = { pend: [], cola: [], borr: [], env: [] };
+  act.forEach(c => { const r = rv.find(x => x.client_id === c.id), p = rp.find(x => x.client_id === c.id); const a = as.filter(x => x.client_id === c.id && x.visible !== false); if (!a.length && !r && !p) return; g[rvEstado(r, p)].push({ c, r, p, a }); });
+  S.rvN = g.pend.length;
+  const sub = o => { const h = o.a.filter(x => x.hecho).length, m = wl.filter(w => w.client_id === o.c.id && w.molestia_zona).length; return [o.a.length ? `${h} de ${o.a.length} entrenos` : "Sin entrenos", m ? `${m} ${m > 1 ? "alertas" : "alerta"}` : ""].filter(Boolean).join(" · "); };
+  const card = (o, k) => `<article class="rvc rv-${k}"><div class="rvch">${avatar(o.c.nombre, "", o.c.id)}<div class="rvcn"><b>${esc(o.c.nombre)}</b><small>${k === "cola" ? "La IA la está preparando" : k === "borr" ? (((o.r && o.r.datos && o.r.datos.mesa) || {}).autor === "adrian" ? "Tu borrador" : "Hecho por la IA") : k === "env" ? "Enviada " + esc(relTime(o.p.publicado_en)) : esc(sub(o))}</small></div>
+    ${k === "borr" ? `<span class="rvst b">Borrador</span>` : k === "cola" ? `<span class="rvst q">En cola</span>` : k === "env" ? `<span class="rvst e">Enviada</span>` : ""}</div>
+    ${k === "pend" ? `<div class="rvca"><button class="btn rvbig" data-rv="abrir" data-cid="${esc(o.c.id)}">Revisar</button><button class="btn rvia" data-rv="ia" data-cid="${esc(o.c.id)}">IA</button></div>` : k === "cola" ? `<div class="rvhint">Estará lista en la próxima pasada de la IA (sábado 15:00 y 21:00, domingo 11:00) <button class="lnkb" data-rv="ia-no" data-cid="${esc(o.c.id)}">Cancelar</button></div>` : k === "borr" ? `<div class="rvca"><button class="btn rvbig" data-rv="abrir" data-cid="${esc(o.c.id)}">Abrir</button></div>` : `<div class="rvca"><button class="btn sm" data-rv="abrir" data-cid="${esc(o.c.id)}">Ver o corregir</button></div>`}</article>`;
+  const sec = (t, cls, xs) => xs.length ? `<h3 class="rvsec ${cls}">${t} · ${xs.length}</h3>${xs.map(([o, k]) => card(o, k)).join("")}` : "";
+  const body = `<div class="rvwrap"><p class="rvsem">Semana del ${esc(fdate(ini, ini.slice(5, 7) === fin.slice(5, 7) ? { day: "numeric" } : { day: "numeric", month: "long" }))} al ${esc(fdate(fin, { day: "numeric", month: "long" }))}</p>
+    ${sec("Sin hacer", "p", g.pend.map(o => [o, "pend"]))}${sec("Borradores", "b", [...g.cola.map(o => [o, "cola"]), ...g.borr.map(o => [o, "borr"])])}${sec("Enviadas", "e", g.env.map(o => [o, "env"]))}
+    ${!g.pend.length && !g.cola.length && !g.borr.length && !g.env.length ? `<div class="empty">No hay clientes con entrenos esta semana.</div>` : ""}</div>`;
+  shell("Revisiones", body, { crumb: [[null, "Revisiones"]] });
+  rvCount();
+}
+// Estado de cada ejercicio con lo que hizo frente a lo pedido
+function rvStatus(series, done) {
+  const w = (series || []).filter(x => !esAprox(x)); if (!done.length) return "no"; const x0 = w[0] || {};
+  const rr = String(x0.reps ?? "").match(/(\d+)\s*[-–]\s*(\d+)/); const lo = rr ? +rr[1] : num(x0.reps), hi = rr ? +rr[2] : num(x0.reps);
+  const obj = num(String(x0.rir ?? "").replace(/[^\d.,]/g, "")); if (hi == null) return "ok";
+  const ok = done.filter(y => num(y.reps) != null); if (!ok.length) return "ok";
+  if (ok.every(y => num(y.reps) >= hi && (obj == null || num(y.rir) == null || num(y.rir) >= obj))) return "techo";
+  if (ok.some(y => num(y.reps) < lo)) return "bajo"; return "ok";
+}
+const RV_PILL = { techo: ["Techo", "t"], bajo: ["Por debajo", "b"], no: ["No hecho", "n"], ok: ["En rango", "o"] };
+const RV_HAB = [["sueno", "Sueño", ["Va bien", "Acostarse antes", "Rutina sin pantallas", "Siesta corta"]], ["pasos", "Pasos", ["Va bien", "Subir los pasos", "Paseos cortos"]], ["estres", "Estrés", ["Va bien", "Respiración 5 min", "Descanso activo"]], ["agua", "Hidratación", ["No decir nada", "Recordar beber agua"]], ["dias", "Días de entreno", ["Igual", "Cambian esta semana"]]];
+const RV_HABCLI = { "Acostarse antes": "acostarte un poco antes", "Rutina sin pantallas": "dejar las pantallas un rato antes de dormir", "Siesta corta": "una siesta corta si puedes", "Subir los pasos": "sumar algunos pasos más al día", "Paseos cortos": "hacer paseos cortos", "Respiración 5 min": "cinco minutos de respiración tranquila al día", "Descanso activo": "algún rato de descanso activo", "Recordar beber agua": "beber agua a lo largo del día" };
+const RV_NOTAS = ["Cuida la técnica", "Baja más lento", "Rango completo", "Graba una serie", "Si molesta, para", "Sube solo si sale fácil"];
+async function viewRevCli(cid) {
+  loading("Revisión"); const { ini, fin, nIni, nFin } = rvSem(); const p0 = addDays(ini, -7);
+  const [cl, as, nas, wo, hist, wl, ws, rvs, rps] = await Promise.all([loadClients(),
+    q(sb.from("assignments").select("*").eq("client_id", cid).gte("fecha", ini).lte("fecha", fin).order("fecha").order("orden")),
+    q(sb.from("assignments").select("*").eq("client_id", cid).eq("tipo", "workout").gte("fecha", nIni).lte("fecha", nFin).order("fecha").order("orden")),
+    q(sb.from("workouts").select("*").eq("client_id", cid).gte("fecha", ini).lte("fecha", fin)),
+    q(sb.from("assignments").select("tipo,hecho,visible,fecha").eq("client_id", cid).in("tipo", ["workout", "cardio"]).gte("fecha", p0).lt("fecha", ini)),
+    q(sb.from("wellness").select("*").eq("client_id", cid).gte("fecha", p0).lte("fecha", fin)),
+    q(sb.from("weights").select("fecha,kg").eq("client_id", cid).gte("fecha", p0).lte("fecha", fin)),
+    q(sb.from("reviews").select("*").eq("client_id", cid).eq("fecha", fin)),
+    q(sb.from("reports").select("*").eq("client_id", cid).eq("fecha", fin))]);
+  const c = cl.find(x => x.id === cid) || (S.coach.arch || []).find(x => x.id === cid); if (!c) { shell("Revisiones", `<div class="empty">Cliente no encontrado.</div>`); return; }
+  const rv = rvs[0] || null, rp = rps.find(r => r.publicado) || rps[0] || null; const mesa = JSON.parse(JSON.stringify(((rv && rv.datos) || {}).mesa || {}));
+  ["dec", "sets", "opt", "nc", "yo", "cambio", "hab"].forEach(k => mesa[k] = mesa[k] || {});
+  // Ejercicios de la semana revisada y su pareja en la semana siguiente
+  const usados = new Set(); const items = [];
+  as.filter(a => a.tipo === "workout" && a.visible !== false).forEach(a => {
+    const sesion = wo.filter(w => w.assignment_id === a.id); const ses = sesion.length ? sesion : wo.filter(w => w.fecha === a.fecha && !w.assignment_id);
+    const occ = {};
+    ((a.contenido || {}).ejercicios || []).forEach((e, ei) => {
+      const tk = tKey(e.nombre); occ[tk] = (occ[tk] || 0) + 1; const key = `${dow(a.fecha)}|${tk}|${occ[tk]}`;
+      const done = ses.flatMap(w => (w.sets || []).filter(x => tKey(x.ejercicio) === tk && !esAprox(x)));
+      const cols = e.cols || []; const hasKg = cols.includes("kg") || (e.series || []).some(x => num(x.kg) != null) || done.some(x => num(x.kg) > 0);
+      let nx = null; const cand = [...nas.filter(n => n.fecha === addDays(a.fecha, 7)), ...nas.filter(n => n.fecha !== addDays(a.fecha, 7))];
+      for (const n of cand) { const ix = ((n.contenido || {}).ejercicios || []).findIndex((y, j) => tKey(y.nombre) === tk && !usados.has(n.id + ":" + j)); if (ix >= 0) { nx = { aid: n.id, ei: ix }; usados.add(n.id + ":" + ix); break; } }
+      const kgs = done.map(x => num(x.kg)).filter(v => v != null); const pres = (e.series || []).filter(x => !esAprox(x)).map(x => num(x.kg)).filter(v => v != null);
+      const nE = nx ? nas.find(n => n.id === nx.aid).contenido.ejercicios[nx.ei] : null; const nPres = nE ? (nE.series || []).filter(x => !esAprox(x)).map(x => num(x.kg)).filter(v => v != null) : [];
+      const base = kgs.length ? Math.max(...kgs) : pres.length ? Math.max(...pres) : nPres.length ? Math.max(...nPres) : null;
+      const st = esTestEj(e) ? "ok" : rvStatus(e.series, done);
+      items.push({ key, a, e, ei, done, cols, hasKg: hasKg && base != null && !esTestEj(e), base, inc: base != null ? saltoKg(e.nombre, base) : 2.5, st, sug: st === "techo" && hasKg && base != null && !esTestEj(e) ? "sube" : "igual", nx, nE, test: esTestEj(e) });
+    });
+  });
+  items.forEach(it => { if (!mesa.dec[it.key]) mesa.dec[it.key] = it.sug; });
+  const ses = {}; as.filter(a => a.tipo === "workout" && a.visible !== false).forEach(a => { const w = wo.filter(x => x.assignment_id === a.id); const ws2 = w.length ? w : wo.filter(x => x.fecha === a.fecha && !x.assignment_id); ses[a.id] = { a, hecho: a.hecho || ws2.length > 0, dur: ws2.map(x => num(x.duracion_min)).find(v => v != null), rpe: ws2.map(x => num(x.rpe_sesion)).find(v => v != null), com: ws2.map(x => x.comentario).filter(Boolean).join(" · "), fechaReal: (ws2[0] || {}).fecha }; });
+  const ent = as.filter(a => ["workout", "cardio"].includes(a.tipo) && a.visible !== false), entP = hist.filter(a => a.visible !== false);
+  const W = wl.filter(w => w.fecha >= ini), W0 = wl.filter(w => w.fecha < ini); const sv = (arr, k) => avg(arr.map(w => num(w[k])).filter(v => v != null));
+  const kp = { hechos: ent.filter(a => a.hecho).length, total: ent.length, hechosP: entP.filter(a => a.hecho).length, totalP: entP.length,
+    peso: avg(ws.filter(w => w.fecha >= ini).map(w => +w.kg)), pesoP: avg(ws.filter(w => w.fecha < ini).map(w => +w.kg)),
+    sueno: sv(W, "sueno_h"), suenoP: sv(W0, "sueno_h"), bien: avg(W.map(wellIdx).filter(v => v != null)), bienP: avg(W0.map(wellIdx).filter(v => v != null)), estres: sv(W, "estres"),
+    techo: items.filter(i => i.st === "techo" && i.hasKg).length, conKg: items.filter(i => i.hasKg).length, cuest: W.length };
+  const alertas = W.filter(w => w.molestia_zona).map(w => ({ f: w.fecha, t: `Molestia en ${w.molestia_zona}${w.molestia_0a10 != null ? ", " + fmt(w.molestia_0a10) + " de 10" : ""}`, c: w.comentario || "" }));
+  ent.filter(a => !a.hecho && a.fecha <= today()).forEach(a => alertas.push({ f: a.fecha, t: `Sin hacer: ${a.titulo}`, c: "" }));
+  const coms = [...W.filter(w => w.comentario).map(w => ({ f: w.fecha, t: w.comentario })), ...wo.filter(w => w.comentario).map(w => ({ f: w.fecha, t: w.comentario })), ...wo.flatMap(w => Object.entries(w.notas_ej || {}).map(([k, v]) => ({ f: w.fecha, t: `${k}: ${typeof v === "string" ? v : (v && v.t) || ""}` }))).filter(x => !/:\s*$/.test(x.t))];
+  if (!mesa.autor) mesa.autor = rv && rv.estado === "analizada" && !((rv.datos || {}).mesa) ? "ia" : "adrian";
+  if (mesa.analisis == null && rv && rv.analisis) { mesa.analisis = rv.analisis; mesa.anaMan = true; }
+  if (mesa.mensaje == null && rv && rv.mensaje) { mesa.mensaje = rv.mensaje; mesa.msgMan = true; }
+  if (mesa.titular == null && rp && rp.titular) mesa.titular = rp.titular;
+  RV.m = { c, cid, ini, fin, nIni, items, nas, rv, rp, mesa, kp, alertas, coms, ses, dia: RV.m && RV.m.cid === cid ? RV.m.dia : null, tab: RV.m && RV.m.cid === cid ? RV.m.tab : "sem", open: new Set(), dirty: false };
+  shell(c.nombre, `<div class="rvwrap rvm" id="rvm"></div>`, { crumb: [["rev", "Revisiones"], [null, c.nombre, true]] });
+  rvRender();
+}
+const rvSel = (o, v, attrs, lab) => { const ops = [...new Set([String(v ?? ""), ...o])].filter(x => x !== ""); return `<select ${attrs}>${ops.map(x => `<option value="${esc(x)}"${x === String(v ?? "") ? " selected" : ""}>${esc(lab ? lab(x) : x)}</option>`).join("")}</select>`; };
+const rvKg = (it, dec) => it.base == null ? null : dec === "sube" ? it.base + it.inc : dec === "baja" ? Math.max(0, it.base - it.inc) : it.base;
+// Series de la semana siguiente para un ejercicio: las guardadas en el borrador o las programadas con la carga que toca
+function rvSets(it) {
+  const M = RV.m.mesa; if (M.sets[it.key]) return M.sets[it.key];
+  const ser = it.nE ? (it.nE.series || []).filter(x => !esAprox(x)) : []; const cols = (it.nE && it.nE.cols) || it.cols;
+  const efK = cols.includes("rpe") ? "rpe" : "rir";
+  return ser.map(x => ({ dk: 0, reps: String(x.reps ?? ""), ef: String(x[efK] ?? x.rir ?? x.rpe ?? ""), efK }));
+}
+function rvNextTxt(it) {
+  const M = RV.m.mesa; if (M.cambio[it.key]) return `<b>${esc(M.cambio[it.key])}</b>`; if (!it.nE) return `<span class="rvnx0">Aún sin programar</span>`;
+  const ss = rvSets(it); const k = rvKg(it, M.dec[it.key]); const ef = x => x.ef ? (x.efK === "rpe" ? "RPE " : "RIR ") + x.ef : "";
+  if (!ss.length) return `<b>${esc(presSummary(it.nE) || it.nE.sxr || "")}</b>`;
+  const f = ss[0]; const kg = x => it.hasKg && k != null ? fmt(k + x.dk, 2) : null;
+  if (ss.every(x => x.dk === f.dk && x.reps === f.reps && x.ef === f.ef)) return `<b>${kg(f) != null ? esc(kg(f)) + " kg" : ""}</b>${kg(f) != null ? " · " : ""}${ss.length} × ${esc(f.reps)}${ef(f) ? " · " + esc(ef(f)) : ""}`;
+  if (ss.every(x => x.reps === f.reps && x.ef === f.ef) && kg(f) != null) return `<b>${ss.map(x => esc(kg(x))).join(" · ")} kg</b> · ${esc(f.reps)}${ef(f) ? " · " + esc(ef(f)) : ""}`;
+  return `<b>${ss.map(x => (kg(x) != null ? esc(kg(x)) + "×" : "") + esc(x.reps)).join(" · ")}</b>`;
+}
+const rvHecho = it => { if (!it.done.length) return "no lo registró"; const k = [...new Set(it.done.map(x => num(x.kg)))]; return k.length === 1 && k[0] != null ? `${fmt(k[0], 2)} × ${it.done.map(x => x.reps ?? "?").join(" · ")}` : it.done.map(x => `${x.kg != null && x.kg !== "" ? fmt(num(x.kg), 2) + "×" : ""}${x.reps ?? "?"}`).join(" · "); };
+function rvEx(it) {
+  const M = RV.m.mesa, dec = M.dec[it.key], op = RV.m.open.has(it.key), pl = RV_PILL[it.st]; const K = esc(it.key);
+  const ss = rvSets(it), k = rvKg(it, dec), o = M.opt[it.key] || {}; const nE = it.nE || {}; const efK = (ss[0] && ss[0].efK) || "rir";
+  const REPS = ["1", "2", "3", "4", "5", "6", "8", "10", "12", "15", "20", "3–5", "4–6", "5–7", "6–8", "8–10", "10–12", "12–15", "15–20"], EF = efK === "rpe" ? ["6", "6,5", "7", "7,5", "8", "8,5", "9"] : ["0", "1", "2", "3"];
+  const desc0 = o.desc ?? (nE.descanso || ((nE.series || [])[0] || {}).desc || ""), tempo0 = o.tempo ?? (nE.tempo || ""), dep0 = o.dep ?? "";
+  return `<div class="rvx s-${it.st}${op ? " open" : ""}" data-k="${K}">
+    <div class="rvxh"><div class="rvxn"><b>${esc(it.e.nombre)}</b><small>Pedido ${esc(presSummary(it.e) || it.e.sxr || "")}${(it.e.series || []).find(x => !esAprox(x) && effTxt(x)) ? " · " + esc(effTxt((it.e.series || []).find(x => !esAprox(x) && effTxt(x)))) : ""}</small><small>Hecho ${esc(rvHecho(it))}</small></div><span class="rvpill ${pl[1]}">${pl[0]}</span></div>
+    ${it.hasKg && it.nE ? `<div class="rvdec">${["baja", "igual", "sube"].map(d => `<button data-rv="dec" data-k="${K}" data-d="${d}" class="${dec === d ? "on d-" + d : ""}">${d === "baja" ? "Bajar" : d === "igual" ? "Mantener" : "Subir"}</button>`).join("")}</div>` : ""}
+    <div class="rvnx k-${it.hasKg ? dec : "igual"}"><span>Próxima</span>${rvNextTxt(it)}</div>
+    ${M.yo[it.key] ? `<div class="rvnota yo"><i>Solo tú</i>${esc(M.yo[it.key])}</div>` : ""}${M.nc[it.key] ? `<div class="rvnota cl"><i>Cliente</i>${esc(M.nc[it.key])}</div>` : ""}
+    <button class="rvedit${op ? " on" : ""}" data-rv="open" data-k="${K}">Editar</button>
+    ${op ? `<div class="rvdet">
+      ${it.done.length ? `<div class="rvh">${it.done.map(x => `<span>${x.kg != null && x.kg !== "" ? esc(fmt(num(x.kg), 2)) + "×" : ""}${esc(x.reps ?? "?")}${x.rir != null && x.rir !== "" ? ` <em>R${esc(x.rir)}</em>` : x.rpe ? ` <em>@${esc(x.rpe)}</em>` : ""}</span>`).join("")}</div>` : ""}
+      ${it.nE ? `<div class="rvsets">${ss.map((x, j) => `<div class="rvsr"><em>${j + 1}</em>${it.hasKg && k != null ? `<div class="rvstp"><button data-rv="dk" data-k="${K}" data-j="${j}" data-s="-1" aria-label="Menos carga">−</button><b>${esc(fmt(k + x.dk, 2))}</b><button data-rv="dk" data-k="${K}" data-j="${j}" data-s="1" aria-label="Más carga">+</button></div>` : `<div class="rvstp0">—</div>`}
+          ${rvSel(REPS, x.reps, `data-rvc="reps" data-k="${K}" data-j="${j}" aria-label="Reps"`)}${rvSel(EF.map(v => v), x.ef, `data-rvc="ef" data-k="${K}" data-j="${j}" aria-label="${efK === "rpe" ? "RPE" : "RIR"}"`, v => (efK === "rpe" ? "RPE " : "RIR ") + v)}
+          <button class="rvx0" data-rv="rm" data-k="${K}" data-j="${j}" aria-label="Quitar serie">×</button></div>`).join("")}<button class="rvadd" data-rv="add" data-k="${K}">+ Serie</button></div>
+      <div class="rvopts"><label>Descanso${rvSel(["1'", "90''", "2'", "2'30''", "3'", "4'"], desc0, `data-rvc="desc" data-k="${K}"`)}</label><label>Tempo${rvSel(["Libre", "2-0-1", "3-0-1", "3-1-1", "4-0-1"], tempo0 || "Libre", `data-rvc="tempo" data-k="${K}"`)}</label>
+        ${it.hasKg ? `<label>Variable dependiente${rvSel(["Carga", "Reps", "Esfuerzo"], dep0 === "reps" ? "Reps" : dep0 === "ef" ? "Esfuerzo" : "Carga", `data-rvc="dep" data-k="${K}"`)}</label>` : ""}<label>Ejercicio<button class="rvchg" data-rv="cambio" data-k="${K}">${M.cambio[it.key] ? "Cambiado" : "Cambiar"}</button></label></div>` : `<p class="rvnx0" style="margin:8px 0">La semana siguiente aún no tiene este ejercicio programado.</p>`}
+      <div class="rvnr"><div class="rvseg"><button class="${(o.para || "cl") === "cl" ? "on" : ""}" data-rv="para" data-k="${K}" data-v="cl">Cliente</button><button class="${o.para === "yo" ? "on" : ""}" data-rv="para" data-k="${K}" data-v="yo">Solo tú</button></div>
+        ${rvSel(["Nota rápida", ...RV_NOTAS], "Nota rápida", `data-rvc="qn" data-k="${K}"`)}</div>
+      <textarea rows="1" data-rvc="nota" data-k="${K}" placeholder="Escribe una nota">${esc((o.para === "yo" ? M.yo[it.key] : M.nc[it.key]) || "")}</textarea>
+    </div>` : ""}</div>`;
+}
+function rvKpi(l, v, d, cls, col) { return `<div class="rvk" style="--k:${col}"><small>${l}</small><b>${v}</b>${d ? `<em class="${cls || ""}">${d}</em>` : ""}</div>`; }
+function rvRender() {
+  const R = RV.m, M = R.mesa, el = $("#rvm"); if (!el) return; const kp = R.kp;
+  const dlt = (a, b, u, dec = 1, inv) => a == null || b == null ? "" : Math.abs(a - b) < 1e-9 ? ["igual que la anterior", ""] : [`${a - b > 0 ? "+" : "−"}${fmt(Math.abs(a - b), dec)}${u}`, (a - b > 0) !== !!inv ? "up" : "dn"];
+  const D = x => x ? x : ["", ""];
+  const sem = `${R.alertas.length ? R.alertas.map(a => `<div class="rval"><b>${esc(a.t)}</b><span>${esc(fdate(a.f, { weekday: "short", day: "numeric" }))}${a.c ? " · " + esc(a.c) : ""}</span></div>`).join("") : ""}
+    <div class="rvks">${rvKpi("Cumplimiento", `${kp.hechos} / ${kp.total}`, ...(kp.totalP ? (kp.hechos / Math.max(1, kp.total) >= kp.hechosP / kp.totalP ? ["igual o mejor", "up"] : ["peor que la anterior", "dn"]) : ["", ""]), "#e8491a")}
+      ${rvKpi("Peso medio", kp.peso != null ? fmt(kp.peso) + " kg" : "—", ...(kp.peso != null && kp.pesoP != null ? [dlt(kp.peso, kp.pesoP, " kg")[0], ""] : ["", ""]), "#0f8b8d")}
+      ${rvKpi("Sueño medio", kp.sueno != null ? fmt(kp.sueno) + " h" : "—", ...D(dlt(kp.sueno, kp.suenoP, " h")), "#7a5af5")}
+      ${rvKpi("Bienestar", kp.bien != null ? fmt(kp.bien, 1) + " / 5" : "—", ...D(dlt(kp.bien, kp.bienP, "")), "#1d7f55")}
+      ${rvKpi("Al techo", kp.conKg ? `${kp.techo} de ${kp.conKg}` : "—", "", "", "#d97706")}
+      ${rvKpi("Cuestionarios", `${kp.cuest} de 7`, "", "", "#2a6fdb")}</div>
+    ${R.coms.length ? `<h3 class="rvsub">Comentarios de ${esc(R.c.nombre.split(" ")[0])}</h3>${R.coms.map(x => `<div class="rvcom"><span>${esc(fdate(x.f, { weekday: "short", day: "numeric" }))}</span>${esc(x.t)}</div>`).join("")}` : ""}`;
+  const aids = [...new Set(R.items.map(i => i.a.id))]; if (!aids.includes(R.dia)) R.dia = aids[0] || null;
+  const DN = ["L", "M", "X", "J", "V", "S", "D"];
+  const tira = aids.length ? `<div class="rvdias">${aids.map(id => { const x = R.ses[id] || { a: R.items.find(i => i.a.id === id).a }; const its = R.items.filter(i => i.a.id === id); const sb2 = its.filter(i => R.mesa.dec[i.key] === "sube").length;
+    return `<button class="rvdia${id === R.dia ? " on" : ""}${x.hecho ? " ok" : " no"}" data-rv="dia" data-a="${esc(id)}"><span class="d">${DN[dow(x.a.fecha) - 1]} ${+x.a.fecha.slice(8)}</span><span class="t">${esc(x.a.titulo || "Entreno")}</span><span class="e">${x.hecho ? "Hecho" : "Sin hacer"}${sb2 ? ` · sube${sb2 > 1 ? "n" : ""} ${sb2}` : ""}</span></button>`; }).join("")}</div>` : "";
+  const x0 = R.ses[R.dia]; const its0 = R.items.filter(i => i.a.id === R.dia);
+  const cab = x0 ? `<div class="rvses"><div class="rvsesh"><b>${esc(x0.a.titulo || "Entreno")}</b><span>${esc(cap(fdate(x0.a.fecha, { weekday: "long", day: "numeric", month: "short" })))}</span></div>
+    <div class="rvsesd">${[x0.hecho ? `<span class="ok">Hecho${x0.fechaReal && x0.fechaReal !== x0.a.fecha ? " el " + esc(fdate(x0.fechaReal, { weekday: "short", day: "numeric" })) : ""}</span>` : `<span class="no">Sin hacer</span>`, x0.dur != null ? `<span>${x0.dur} min</span>` : "", x0.rpe != null ? `<span>RPE sesión ${esc(fmt(x0.rpe, 1))}</span>` : "", `<span>${its0.length} ejercicios</span>`].filter(Boolean).join("")}</div>
+    ${x0.com ? `<p class="rvsesc">«${esc(x0.com)}»</p>` : ""}</div>` : "";
+  const dias = tira + cab + its0.map(rvEx).join("");
+  const ej = R.items.length ? dias : `<div class="empty">No había entrenos de fuerza esta semana.</div>`;
+  const hab = RV_HAB.map(([k, l, ops]) => { const v = M.hab[k] || ops[0]; const dato = k === "sueno" ? (kp.sueno != null ? fmt(kp.sueno) + " h de media" : "sin datos") : k === "estres" ? (kp.estres != null ? fmt(kp.estres, 1) + " de 5 (5 es muy tranquilo)" : "sin datos") : k === "dias" ? [...new Set(R.nas.map(n => fdate(n.fecha, { weekday: "long" })))].join(", ") || "sin programar" : "";
+    return `<div class="rvhab"><div class="rvhh"><b>${l}</b><small>${esc(dato)}</small></div><div class="rvchips">${ops.map(o => `<button class="${o === v ? "on" : ""}" data-rv="hab" data-h="${k}" data-v="${esc(o)}">${esc(o)}</button>`).join("")}</div></div>`; }).join("");
+  if (!M.msgMan) M.mensaje = rvMensaje(); if (!M.anaMan) M.analisis = rvAnalisis(); if (M.titular == null) M.titular = rvTitular();
+  const msg = `<div class="f"><label>Titular</label><input data-rvc="titular" value="${esc(M.titular)}"></div>
+    <div class="f"><label>Mensaje para ${esc(R.c.nombre.split(" ")[0])}${M.msgMan ? ` <button class="lnkb" data-rv="rehacer" data-w="msg">Rehacer con lo marcado</button>` : ""}</label><textarea data-rvc="mensaje" rows="8">${esc(M.mensaje)}</textarea></div>
+    <div class="f"><label>Análisis <i class="rvpriv">Solo tú</i>${M.anaMan ? ` <button class="lnkb" data-rv="rehacer" data-w="ana">Rehacer con lo marcado</button>` : ""}</label><textarea data-rvc="analisis" rows="12">${esc(M.analisis)}</textarea></div>
+    ${R.rp && R.rp.publicado ? `<p class="tiny muted">Ya enviada ${esc(relTime(R.rp.publicado_en))}. Si publicas de nuevo, se actualiza la que ya tiene.</p>` : ""}`;
+  const T = [["sem", "Semana"], ["ej", "Entrenos"], ["hab", "Hábitos"], ["msg", "Mensaje"]];
+  const nC = rvCambios().length;
+  el.innerHTML = `${M.autor === "ia" && !(R.rp && R.rp.publicado) ? `<div class="rvban">Borrador de la IA</div>` : ""}
+    <div class="rvtabs" role="tablist">${T.map(([k, l]) => `<button role="tab" aria-selected="${R.tab === k}" data-rv="tab" data-t="${k}">${l}</button>`).join("")}</div>
+    <div class="rvpane">${R.tab === "sem" ? sem : R.tab === "ej" ? ej : R.tab === "hab" ? hab : msg}</div>
+    <div class="rvfoot"><span>${nC} ${nC === 1 ? "cambio" : "cambios"}</span><button class="btn" data-rv="guardar">Guardar borrador</button><button class="btn rvpub" data-rv="publicar">Publicar</button></div>`;
+  el.querySelectorAll("textarea").forEach(grow);
+}
+const rvLw = s => String(s || "").toLowerCase();
+const rvLista = a => a.length > 1 ? a.slice(0, -1).join(", ") + " y " + a[a.length - 1] : a[0] || "";
+function rvCambios() {
+  const M = RV.m.mesa; return RV.m.items.filter(it => it.nE && (M.dec[it.key] !== "igual" || M.dec[it.key] !== it.sug || M.sets[it.key] || M.opt[it.key] && (M.opt[it.key].desc != null || M.opt[it.key].tempo != null || M.opt[it.key].dep != null) || M.nc[it.key] || M.cambio[it.key]));
+}
+function rvTitular() { const R = RV.m, kp = R.kp; const sube = R.items.filter(i => R.mesa.dec[i.key] === "sube").length;
+  return kp.total && kp.hechos === kp.total ? (sube ? "Semana completa y subiendo cargas" : "Semana completa, buen trabajo") : kp.total ? `Semana con ${kp.hechos} de ${kp.total} entrenos` : "Tu semana"; }
+function rvMensaje() {
+  const R = RV.m, M = R.mesa, kp = R.kp; const nom = R.c.nombre.split(" ")[0];
+  const sube = R.items.filter(i => M.dec[i.key] === "sube" && !M.cambio[i.key]), baja = R.items.filter(i => M.dec[i.key] === "baja" && !M.cambio[i.key]), camb = R.items.filter(i => M.cambio[i.key]);
+  const hab = RV_HAB.filter(([k]) => k !== "dias").map(([k, , ops]) => M.hab[k] || ops[0]).filter(v => !/^Va bien$|^No decir nada$/.test(v));
+  let m = kp.total && kp.hechos === kp.total ? `¡Buena semana, ${nom}! Has hecho los ${kp.total} entrenos.\n\n` : kp.total ? `¡Hola, ${nom}! Esta semana has hecho ${kp.hechos} de ${kp.total} entrenos.\n\n` : `¡Hola, ${nom}!\n\n`;
+  if (sube.length) m += `Subimos carga en ${rvLista(sube.map(i => rvLw(i.e.nombre)))}.\n`;
+  if (baja.length) m += `Bajamos un poco en ${rvLista(baja.map(i => rvLw(i.e.nombre)))} para hacerlo con buena técnica.\n`;
+  camb.forEach(i => m += `Cambiamos ${rvLw(i.e.nombre)} por ${rvLw(M.cambio[i.key])}.\n`);
+  R.items.filter(i => M.nc[i.key]).forEach(i => m += `En ${rvLw(i.e.nombre)}, ${rvLw(M.nc[i.key].charAt(0)) + M.nc[i.key].slice(1)}.\n`);
+  if (hab.length) m += `\nEsta semana te propongo ${rvLista(hab.map(v => RV_HABCLI[v] || rvLw(v)))}.\n`;
+  if (M.hab.dias === "Cambian esta semana") m += `Mira los días de entreno, esta semana cambian.\n`;
+  return m + `\n¡A por ello! 💪`;
+}
+function rvAnalisis() {
+  const R = RV.m, M = R.mesa, kp = R.kp, I = R.items; const kgOf = i => { const k = rvKg(i, M.dec[i.key]); return k == null ? "" : fmt(k + ((rvSets(i)[0] || {}).dk || 0), 2) + " kg"; };
+  const sube = I.filter(i => M.dec[i.key] === "sube" && !M.cambio[i.key]), baja = I.filter(i => M.dec[i.key] === "baja" && !M.cambio[i.key]), mant = I.filter(i => i.hasKg && M.dec[i.key] === "igual" && !M.cambio[i.key] && i.st !== "no");
+  const techo = I.filter(i => i.st === "techo"), bajo = I.filter(i => i.st === "bajo"), noh = I.filter(i => i.st === "no");
+  const bits = [kp.total ? `${kp.hechos} de ${kp.total} entrenos hechos` : "Sin entrenos programados"];
+  if (kp.peso != null) bits.push(kp.pesoP != null ? `peso medio ${fmt(kp.peso)} kg (${kp.peso - kp.pesoP >= 0 ? "+" : "−"}${fmt(Math.abs(kp.peso - kp.pesoP))} kg)` : `peso medio ${fmt(kp.peso)} kg`);
+  if (kp.sueno != null) bits.push(`sueño medio ${fmt(kp.sueno)} h${kp.suenoP != null ? ` (${kp.sueno - kp.suenoP >= 0 ? "+" : "−"}${fmt(Math.abs(kp.sueno - kp.suenoP))} h)` : ""}`);
+  if (kp.bien != null) bits.push(`bienestar ${fmt(kp.bien, 1)} de 5`);
+  let t = `Resumen\n${cap(bits.join(", "))}. ${kp.conKg ? `${kp.techo} de ${kp.conKg} ejercicios con carga llegaron al techo del rango con el esfuerzo pedido` : ""}${bajo.length ? `, y ${rvLista(bajo.map(i => rvLw(i.e.nombre)))} se ${bajo.length > 1 ? "quedaron" : "quedó"} algo por debajo` : ""}.${kp.cuest < 5 ? ` Rellenó ${kp.cuest} de 7 cuestionarios.` : ""}\n\n`;
+  const fr = [];
+  if (sube.length) fr.push(`subo la carga en ${rvLista(sube.map(i => `${rvLw(i.e.nombre)} (${kgOf(i)})`))} porque ${sube.length > 1 ? "llegaron" : "llegó"} al techo del rango con el RIR pedido`);
+  if (mant.length) fr.push(`mantengo ${rvLista(mant.map(i => rvLw(i.e.nombre)))}${mant.some(i => i.st === "techo") ? "" : " para consolidar antes de progresar"}`);
+  if (baja.length) fr.push(`bajo ${rvLista(baja.map(i => `${rvLw(i.e.nombre)} a ${kgOf(i)}`))}`);
+  if (fr.length || I.length) { t += `Ejercicios\n${fr.length ? cap(fr.join("; ")) + ". " : ""}`;
+    I.filter(i => M.cambio[i.key]).forEach(i => t += `Cambio ${rvLw(i.e.nombre)} por ${rvLw(M.cambio[i.key])}. `);
+    I.filter(i => !M.cambio[i.key] && M.sets[i.key]).forEach(i => { const k = rvKg(i, M.dec[i.key]); t += `En ${rvLw(i.e.nombre)} ajusto la semana serie a serie (${M.sets[i.key].map(x => (k != null && i.hasKg ? fmt(k + x.dk, 2) + "×" : "") + x.reps).join(", ")}). `; });
+    if (noh.length) t += `${cap(rvLista(noh.map(i => rvLw(i.e.nombre))))} no se ${noh.length > 1 ? "registraron" : "registró"}. `;
+    if (techo.length && !sube.length) t += `Aunque ${techo.length > 1 ? "varios llegaron" : "uno llegó"} al techo, de momento no subo carga. `;
+    t = t.trim() + "\n\n"; }
+  const hb = RV_HAB.filter(([k]) => k !== "dias").map(([k, l, ops]) => { const v = M.hab[k] || ops[0]; const d = k === "sueno" && kp.sueno != null ? ` (${fmt(kp.sueno)} h)` : k === "estres" && kp.estres != null ? ` (${fmt(kp.estres, 1)} de 5)` : ""; return `${l}${d}: ${v === "Va bien" ? "va bien" : v === "No decir nada" ? "sin comentar" : "le propongo " + rvLw(v)}`; });
+  t += `Hábitos\n${hb.join(". ")}.${M.hab.dias === "Cambian esta semana" ? " Los días de entreno cambian esta semana." : ""}\n`;
+  const yo = I.filter(i => M.yo[i.key]), nc = I.filter(i => M.nc[i.key]);
+  if (R.alertas.some(a => /^Molestia/.test(a.t)) || yo.length || nc.length) { t += `\nA vigilar\n`; R.alertas.filter(a => /^Molestia/.test(a.t)).forEach(a => t += `${a.t} el ${fdate(a.f, { weekday: "long" })}. `); yo.forEach(i => t += `${i.e.nombre}: ${M.yo[i.key]}. `); nc.forEach(i => t += `Nota para el cliente en ${rvLw(i.e.nombre)}: «${M.nc[i.key]}». `); }
+  return t.trim();
+}
+function rvGetIt(k) { return RV.m.items.find(i => i.key === k); }
+function rvEditSets(it) { const M = RV.m.mesa; if (!M.sets[it.key]) M.sets[it.key] = rvSets(it).map(x => ({ ...x })); return M.sets[it.key]; }
+document.addEventListener("click", async e => {
+  const b = e.target.closest && e.target.closest("[data-rv]"); if (!b) return; e.preventDefault(); const R = RV.m, d = b.dataset; const M = R && R.mesa; const it = d.k && R ? rvGetIt(d.k) : null;
+  switch (d.rv) {
+    case "abrir": location.hash = "rev-" + d.cid; return;
+    case "ia": case "ia-no": { b.disabled = true; const { fin } = rvSem(); try {
+      const ex = (await q(sb.from("reviews").select("id,estado,datos").eq("client_id", d.cid).eq("fecha", fin)))[0];
+      if (d.rv === "ia") { if (ex) await q(sb.from("reviews").update({ estado: "cola" }).eq("id", ex.id)); else await q(sb.from("reviews").insert({ id: `${d.cid}-${fin}`, client_id: d.cid, fecha: fin, estado: "cola", datos: {} })); toast("En cola: la IA te deja el borrador"); }
+      else if (ex) { const vacia = !ex.datos || !Object.keys(ex.datos).length; if (vacia) await q(sb.from("reviews").delete().eq("id", ex.id)); else await q(sb.from("reviews").update({ estado: "borrador" }).eq("id", ex.id)); toast("Quitada de la cola"); }
+      viewRev(); } catch (er) { b.disabled = false; toast(errMsg(er)); } return; }
+    case "tab": R.tab = d.t; rvRender(); window.scrollTo(0, 0); return;
+    case "dia": R.dia = d.a; rvRender(); return;
+    case "dec": M.dec[d.k] = d.d; R.dirty = true; break;
+    case "open": R.open.has(d.k) ? R.open.delete(d.k) : R.open.add(d.k); break;
+    case "dk": { const ss = rvEditSets(it); ss[+d.j].dk += (+d.s) * it.inc; R.dirty = true; break; }
+    case "rm": { const ss = rvEditSets(it); if (ss.length > 1) ss.splice(+d.j, 1); R.dirty = true; break; }
+    case "add": { const ss = rvEditSets(it); ss.push({ ...(ss[ss.length - 1] || { dk: 0, reps: "8–10", ef: "2", efK: "rir" }) }); R.dirty = true; break; }
+    case "para": M.opt[d.k] = { ...(M.opt[d.k] || {}), para: d.v }; break;
+    case "cambio": { const n = prompt("¿Por qué ejercicio lo cambias? Déjalo vacío para quitar el cambio.", M.cambio[d.k] || ""); if (n === null) return; if (n.trim()) M.cambio[d.k] = n.trim(); else delete M.cambio[d.k]; R.dirty = true; break; }
+    case "hab": M.hab[d.h] = d.v; R.dirty = true; break;
+    case "rehacer": if (d.w === "msg") M.msgMan = false; else M.anaMan = false; break;
+    case "guardar": await rvGuardar(false, b); return;
+    case "publicar": if (!confirm(`¿Publicar la revisión? ${R.c.nombre.split(" ")[0]} la verá y se aplican los cambios a su semana que viene.`)) return; await rvGuardar(true, b); return;
+    default: return;
+  }
+  const y = window.scrollY; rvRender(); window.scrollTo(0, y);
+});
+document.addEventListener("change", e => {
+  const t = e.target; if (!t || !t.dataset || !t.dataset.rvc || !RV.m) return; const R = RV.m, M = R.mesa, d = t.dataset, it = d.k ? rvGetIt(d.k) : null;
+  if (d.rvc === "reps" || d.rvc === "ef") { const ss = rvEditSets(it); ss[+d.j][d.rvc] = t.value; }
+  else if (["desc", "tempo", "dep"].includes(d.rvc)) M.opt[d.k] = { ...(M.opt[d.k] || {}), [d.rvc]: d.rvc === "dep" ? ({ Carga: "kg", Reps: "reps", Esfuerzo: "ef" })[t.value] : t.value === "Libre" ? "" : t.value };
+  else if (d.rvc === "qn") { if (t.value === "Nota rápida") return; const o = M.opt[d.k] || {}; if (o.para === "yo") M.yo[d.k] = M.yo[d.k] ? M.yo[d.k] + ". " + t.value : t.value; else M.nc[d.k] = M.nc[d.k] ? M.nc[d.k] + ". " + t.value : t.value; }
+  else if (d.rvc === "nota") { const o = M.opt[d.k] || {}; const v = t.value.trim(); const box = o.para === "yo" ? M.yo : M.nc; if (v) box[d.k] = v; else delete box[d.k]; }
+  else if (d.rvc === "titular") { M.titular = t.value; R.dirty = true; return; }
+  else if (d.rvc === "mensaje") { M.mensaje = t.value; M.msgMan = true; R.dirty = true; return; }
+  else if (d.rvc === "analisis") { M.analisis = t.value; M.anaMan = true; R.dirty = true; return; }
+  else return;
+  R.dirty = true; const y = window.scrollY; rvRender(); window.scrollTo(0, y);
+});
+document.addEventListener("input", e => { const t = e.target; if (!t || !t.dataset || !RV.m) return; const M = RV.m.mesa; if (t.dataset.rvc === "mensaje") { M.mensaje = t.value; M.msgMan = true; } else if (t.dataset.rvc === "analisis") { M.analisis = t.value; M.anaMan = true; } else if (t.dataset.rvc === "titular") M.titular = t.value; });
+// Aplica a un ejercicio de la semana siguiente lo marcado en la revisión
+function rvAplicaEj(it, e) {
+  const M = RV.m.mesa, o = M.opt[it.key] || {}; const dec = M.dec[it.key]; const k = rvKg(it, dec);
+  const tocaKg = it.hasKg && k != null && (dec !== "igual" || dec !== it.sug || M.sets[it.key]);
+  if (M.sets[it.key] || tocaKg) {
+    const ss = rvSets(it); const ap = (e.series || []).filter(x => esAprox(x)); const ws = (e.series || []).filter(x => !esAprox(x)); const mold = ws[ws.length - 1] || { tipo: "normal" };
+    e.series = [...ap, ...ss.map((x, j) => { const y = { ...(ws[j] || mold) }; y.reps = x.reps; if (x.efK === "rpe") y.rpe = x.ef; else y.rir = x.ef; if (tocaKg) y.kg = String(Math.round((k + x.dk) * 100) / 100); return y; })];
+    if (tocaKg && !(e.cols || []).includes("kg")) e.cols = [...(e.cols || []), "kg"];
+  }
+  if (o.desc != null) { e.descanso = o.desc; (e.series || []).forEach(x => { if (!esAprox(x)) x.desc = o.desc; }); }
+  if (o.tempo != null) e.tempo = o.tempo;
+  if (o.dep != null) (e.series || []).forEach(x => { if (!esAprox(x)) x.dep = o.dep; });
+  const base = String(e.notas || "").split("\n").filter(l => !/^📝 /.test(l)); if (M.nc[it.key]) base.push("📝 " + M.nc[it.key]); e.notas = base.join("\n").trim();
+  if (M.cambio[it.key]) { e.nombre = M.cambio[it.key]; e.video = ""; }
+  if (e.series && e.series.length) e.sxr = presSummary(e) || e.sxr;
+}
+async function rvGuardar(pub, btn) {
+  const R = RV.m, M = R.mesa; const bs = [...document.querySelectorAll(".rvfoot .btn")]; bs.forEach(x => x.disabled = true); const lbl = btn.textContent; btn.textContent = pub ? "Publicando…" : "Guardando…";
+  try {
+    if (!M.msgMan) M.mensaje = rvMensaje(); if (!M.anaMan) M.analisis = rvAnalisis();
+    const id = (R.rv && R.rv.id) || `${R.cid}-${R.fin}`; const datos = { ...((R.rv && R.rv.datos) || {}), mesa: M };
+    const row = { id, client_id: R.cid, fecha: R.fin, datos, analisis: M.analisis, mensaje: M.mensaje, estado: pub ? "publicada" : "borrador", updated_at: new Date().toISOString() };
+    if (R.rv) await q(sb.from("reviews").update(row).eq("id", id)); else await q(sb.from("reviews").insert(row)); R.rv = { ...(R.rv || {}), ...row };
+    if (pub) {
+      // 1) semana siguiente
+      const porA = {}; rvCambios().forEach(it => { (porA[it.nx.aid] = porA[it.nx.aid] || []).push(it); });
+      for (const [aid, its] of Object.entries(porA)) { const a = R.nas.find(n => n.id === aid); const cont = JSON.parse(JSON.stringify(a.contenido || {})); its.forEach(it => rvAplicaEj(it, cont.ejercicios[it.nx.ei])); await q(sb.from("assignments").update({ contenido: cont }).eq("id", aid)); a.contenido = cont; }
+      // 2) informe para el cliente
+      let base = {}; try { base = await autoReport(R.cid, R.fin); } catch (er) { console.warn("autoReport", er); }
+      const foco = [...(base.foco || [])]; R.items.filter(i => M.nc[i.key]).forEach(i => foco.push(`${i.e.nombre} | ${M.nc[i.key]}`));
+      const sube = R.items.filter(i => M.dec[i.key] === "sube" && !M.cambio[i.key]); const logros = [...(base.logros || [])]; if (sube.length) logros.push(`Subes carga en ${rvLista(sube.map(i => rvLw(i.e.nombre)))} | Llegaste al máximo de repeticiones con el esfuerzo pedido`);
+      const rep = { client_id: R.cid, fecha: R.fin, semana: base.semana || (R.rp && R.rp.semana) || "", titular: M.titular || rvTitular(), kpis: base.kpis || {}, logros, mejorar: base.mejorar || [], tener_en_cuenta: base.tener_en_cuenta || [], foco, mensaje: M.mensaje, mostrar_peso: R.rp ? R.rp.mostrar_peso !== false : true, publicado: true, publicado_en: new Date().toISOString(), autor: M.autor === "ia" ? "claude" : "adrian" };
+      try { rep.visual = await repVisual(R.cid, R.fin, ((R.rp && R.rp.visual) || {}).ocultar || []); } catch (er) { console.warn("visual", er); }
+      if (R.rp) await q(sb.from("reports").update(rep).eq("id", R.rp.id)); else await q(sb.from("reports").insert({ id: `${R.cid}-${R.fin}`, ...rep }));
+      toast(`Publicada: ${R.c.nombre.split(" ")[0]} ya la tiene`); RV.m = null; location.hash = "rev"; return;
+    }
+    R.dirty = false; toast("Borrador guardado"); bs.forEach(x => x.disabled = false); btn.textContent = lbl;
+  } catch (er) { bs.forEach(x => x.disabled = false); btn.textContent = lbl; toast(errMsg(er)); }
+}
