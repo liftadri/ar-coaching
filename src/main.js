@@ -1873,7 +1873,7 @@ function presClient(e, ei, prev, draft, wo) {
   const rows = ss.map((x, si) => {
     const k = `${ei}-${si}`; const dv = draft[k] || {}; const pv = prev && prev.s[si];
     // En gris solo lo que se pide: la variable dependiente (lo que no se prescribe) va vacía para no sugestionar
-    let kgPh = x.kg || (cols.includes("pct") && x.pct && rm ? fmt(r125(rm * x.pct / 100)) : "") || (pg && pg.kg != null ? pg.kg : "") || "–";
+    let kgPh = serieDep(x, cols) === "kg" ? "–" : x.kg || (cols.includes("pct") && x.pct && rm ? fmt(r125(rm * x.pct / 100)) : "") || (pg && pg.kg != null ? pg.kg : "") || "–";
     const top = (x.tipo === "backoff" && topI >= 0 && x.rel ? ` data-rel="${esc(x.rel)}" data-ei="${ei}"` : "") + (x.kg || (cols.includes("pct") && x.pct && rm) || (x.tipo === "backoff" && x.rel) ? " data-plan" : "");
     const inp = (f, ph, mode = "decimal", extra = "") => `<label><span>${ph}</span><input inputmode="${mode}" data-k="${k}" data-f="${f}" value="${esc(dv[f] ?? "")}" placeholder="${esc(f === "kg" ? kgPh : (f === "reps" && serieDep(x, cols) === "reps") || (f !== "reps" && serieDep(x, cols) === "ef") ? "–" : (x[f] != null && String(x[f]).trim() !== "" ? String(x[f]).replace(/-/g, "–") : "–"))}"${extra} aria-label="${ph} serie ${si + 1}"></label>`;
     return `<div class="pset t-${esc(x.tipo)}${dv.ok ? " done" : ""}" data-rest="${restSecs(x.desc || e.descanso)}"><div class="pl"><span class="n">${si + 1}</span>${x.tipo !== "normal" ? `<span class="ptag">${esc(({ top: "Serie pesada", backoff: "Más ligera", iso: "Isométrico", amrap: "Reps máximas" })[x.tipo] || pTipo(x.tipo))}</span>` : ""}<span class="pt">${esc(presTarget(x, cols, { rm, test: esTestEj(e) }))}</span></div>${x.nota ? `<div class="tiny muted pnote">${esc(x.nota)}</div>` : ""}
@@ -2448,13 +2448,15 @@ function presSummary(p) {
 // Drop set: siempre con bajada de carga. Si la programación no trae drop_kg, se calcula un 30 % menos.
 const dropKg = x => { const d = num(x.drop_kg); if (d != null) return d; const k = num(x.kg); if (k == null) return null; const st = k >= 40 ? 2.5 : 1; return Math.max(st, Math.round(k * 0.7 / st) * st); };
 // Variable dependiente de una serie: si vienen carga, reps y esfuerzo a la vez, una sobra y no se enseña (12/12/2026)
-// reps exactas → el esfuerzo es el resultado · rango de reps → las reps son el resultado
+// Por defecto se fijan reps e intensidad y la carga depende del día (regla de Adrián). Solo si el método va por carga
+// (% del 1RM o % de la serie pesada) la dependiente es el esfuerzo. Se puede forzar con x.dep = "kg" | "reps" | "ef".
 function serieDep(x, cols) {
   if (!x || esAprox(x) || x.tipo === "amrap" || x.tipo === "iso" || x.tipo === "cluster" || x.tipo === "drop") return "";
   const carga = (cols.includes("kg") || x.kg) && x.kg != null && String(x.kg).trim() !== "" || (cols.includes("pct") && x.pct) || (x.tipo === "backoff" && x.rel);
   const ef = [x.rir, x.rpe, x.rpe_e].some(v => v != null && String(v).trim() !== ""); const r = String(x.reps ?? "").trim();
+  if (x && x.dep && ["kg", "reps", "ef"].includes(x.dep)) return x.dep;
   if (!carga || !ef || !r) return "";
-  return /[-–]/.test(r) ? "reps" : "ef";
+  return (cols.includes("pct") && x.pct) || (x.tipo === "backoff" && x.rel && !x.kg) ? "ef" : "kg";
 }
 function presTarget(x, cols, ctx = {}) {
   const dep = serieDep(x, cols);
@@ -2463,7 +2465,7 @@ function presTarget(x, cols, ctx = {}) {
   else if (x.tipo === "iso") p.push(`${x.reps || "?"} s`);
   else if (x.tipo === "amrap") p.push(`máximas reps${x.reps ? " (≥ " + x.reps + ")" : ""}`);
   else if (x.reps && dep !== "reps") p.push(`${x.reps} ${String(x.reps).trim() === "1" ? "rep" : "reps"}`);
-  if (cols.includes("kg") && x.kg) p.push(`${num(x.kg) != null ? fmt(num(x.kg), 2) : x.kg} kg`);
+  if (cols.includes("kg") && x.kg && dep !== "kg") p.push(`${num(x.kg) != null ? fmt(num(x.kg), 2) : x.kg} kg`);
   if (x.tipo === "drop") { const d = dropKg(x); p.push(d != null && x.kg ? `sin descanso baja a ${fmt(d)} kg${x.drop_reps ? " y haz " + x.drop_reps + " reps" : " hasta casi el fallo"}` : "sin descanso baja un 30 % la carga y sigue hasta casi el fallo"); }
   if (cols.includes("pct") && x.pct) p.push(`${x.pct} % 1RM${ctx.rm ? ` ≈ ${fmt(Math.round(ctx.rm * x.pct / 100 / 1.25) * 1.25)} kg` : ""}`);
   if (x.tipo === "backoff" && x.rel) p.push(`${x.rel} % de la serie pesada`);
@@ -3722,7 +3724,7 @@ const exN = e => exEf(e).length || (num(String(e.sxr || "").split(/[×x]/)[0]) |
 function exAvisos(e, i, exs) {
   const out = []; const sr = e.series || [];
   if (sr.some(s => num(s.rir) > 3) || (!sr.length && num(e.rir) > 3)) out.push("Hay un RIR por encima de 3: pautarlo con RPE");
-  if (sr.some(s => serieDep(s, e.cols || []))) out.push("Lleva carga, reps y esfuerzo a la vez: sobra la variable dependiente (al cliente no se le enseña)");
+  if (sr.some(s => serieDep(s, e.cols || []))) out.push("Lleva carga, reps y esfuerzo a la vez: sobra la variable dependiente (al cliente no se le enseña la carga)");
   if (sr.some(s => sinEsfuerzo(s, e) && [s.rir, s.rpe, s.rpe_e].some(v => v != null && v !== "")) || (!sr.length && esTestEj(e) && e.rir)) out.push("Lleva RIR o RPE en un test o en una serie al máximo de reps: ahí solo van kilos y reps");
   if (sr.some(s => num(s.kg) != null) && e.prog && e.prog !== "") out.push("Lleva kilos en las series y progresión automática a la vez");
   const esTest = x => /test|3rm|1rm|5rm/i.test(`${x.nombre} ${x.bloque || ""}`);
