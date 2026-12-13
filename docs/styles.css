@@ -2585,3 +2585,4 @@ button.wkclock{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-c
 .rvmv button:active{background:var(--surface-2)}
 .pxe{display:flex;align-items:center;gap:8px}.pxe>.pxh{flex:1;min-width:0}.pxe>.pxs{flex-basis:100%}.pxe{flex-wrap:wrap}
 .rvmv.v{flex-direction:column;border-radius:10px}.rvmv.v button{width:30px;height:24px;font-size:13px}.rvmv.v button+button{border-left:0;border-top:1px solid var(--line)}
+.rvnt{font-variant-numeric:tabular-nums}
