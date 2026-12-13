@@ -2580,3 +2580,8 @@ button.wkclock{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-c
 .pt{font-style:normal;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px}.pt.s{background:#dff2e8;color:#1d7f55}.pt.b{background:#f9e0de;color:#c0312b}.pt.n{background:#eeeafe;color:#7a5af5}.pt.c{background:#e7eef9;color:#2a6fdb}.pt.q{background:var(--surface-2);color:var(--muted)}
 .pxs{padding:0 2px 10px}.pxr{display:flex;gap:8px;font-size:13px;padding:4px 0}.pxr em{font-style:normal;font-weight:700;color:var(--muted);width:16px}.pxr.ap{color:var(--muted)}
 .pxs .lnkb{margin-top:6px}
+.rvmv{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.rvmv button{all:unset;cursor:pointer;width:34px;height:30px;display:grid;place-items:center;font-weight:800;font-size:15px;color:var(--muted)}.rvmv button+button{border-left:1px solid var(--line)}
+.rvmv button:active{background:var(--surface-2)}
+.pxe{display:flex;align-items:center;gap:8px}.pxe>.pxh{flex:1;min-width:0}.pxe>.pxs{flex-basis:100%}.pxe{flex-wrap:wrap}
+.rvmv.v{flex-direction:column;border-radius:10px}.rvmv.v button{width:30px;height:24px;font-size:13px}.rvmv.v button+button{border-left:0;border-top:1px solid var(--line)}

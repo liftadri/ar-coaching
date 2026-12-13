@@ -5727,7 +5727,7 @@ async function viewRevCli(cid) {
     q(sb.from("reports").select("*").eq("client_id", cid).eq("fecha", fin))]);
   const c = cl.find(x => x.id === cid) || (S.coach.arch || []).find(x => x.id === cid); if (!c) { shell("Revisiones", `<div class="empty">Cliente no encontrado.</div>`); return; }
   const rv = rvs[0] || null, rp = rps.find(r => r.publicado) || rps[0] || null; const mesa = RV.keep && RV.keep.cid === cid ? RV.keep.mesa : JSON.parse(JSON.stringify(((rv && rv.datos) || {}).mesa || {})); const keepUi = RV.keep && RV.keep.cid === cid ? RV.keep : null; RV.keep = null;
-  ["dec", "sets", "opt", "nc", "yo", "cambio", "hab", "copia", "add", "quitar"].forEach(k => mesa[k] = mesa[k] || {});
+  ["dec", "sets", "opt", "nc", "yo", "cambio", "hab", "copia", "add", "quitar", "orden"].forEach(k => mesa[k] = mesa[k] || {});
   // Entrenos de la semana siguiente que aún no existen: copia del de esta semana, se crean al publicar
   as.filter(a => a.tipo === "workout" && mesa.copia[a.id]).forEach(a => { if (!nas.some(n => n.fecha === addDays(a.fecha, 7) && tKey(n.titulo) === tKey(a.titulo))) nas.push({ id: "nuevo-" + a.id, _nuevo: true, client_id: cid, fecha: addDays(a.fecha, 7), orden: a.orden, tipo: "workout", titulo: a.titulo, programa: a.programa || null, contenido: JSON.parse(JSON.stringify(a.contenido || {})), visible: true, hecho: false }); });
   // Ejercicios de la semana revisada y su pareja en la semana siguiente
@@ -5809,7 +5809,7 @@ function rvEx(it) {
     ${M.yo[it.key] ? `<div class="rvnota yo"><i>Solo tú</i>${esc(M.yo[it.key])}</div>` : ""}${M.nc[it.key] ? `<div class="rvnota cl"><i>Cliente</i>${esc(M.nc[it.key])}</div>` : ""}
     ${it.nE && ((M.opt[it.key] || {}).grabar ?? it.nE.grabar) ? `<div class="rvnota cam"><i>📹 Vídeo</i>Le pides grabar una serie</div>` : ""}
     ${M.quitar[it.key] ? `<div class="rvnota yo"><i>Quitado</i>No estará la semana que viene <button class="lnkb" data-rv="quitar" data-k="${K}">Deshacer</button></div>` : ""}
-    <div class="rvbtns"><button class="rvedit${op ? " on" : ""}" data-rv="open" data-k="${K}">Editar</button>${it.nE || it.nuevo ? `<button class="rvedit" data-rv="pick-open" data-modo="sus" data-k="${K}">Sustituir</button>${M.quitar[it.key] ? "" : `<button class="rvedit" data-rv="quitar" data-k="${K}">Quitar</button>`}` : ""}</div>
+    <div class="rvbtns">${it.nx && it.nx.aid ? `<span class="rvmv"><button data-rv="mv" data-a="${esc(it.nx.aid)}" data-t="${K}" data-s="-1" aria-label="Subir en el orden">↑</button><button data-rv="mv" data-a="${esc(it.nx.aid)}" data-t="${K}" data-s="1" aria-label="Bajar en el orden">↓</button></span>` : ""}<button class="rvedit${op ? " on" : ""}" data-rv="open" data-k="${K}">Editar</button>${it.nE || it.nuevo ? `<button class="rvedit" data-rv="pick-open" data-modo="sus" data-k="${K}">Sustituir</button>${M.quitar[it.key] ? "" : `<button class="rvedit" data-rv="quitar" data-k="${K}">Quitar</button>`}` : ""}</div>
     ${op ? `<div class="rvdet">
       ${it.nE ? `<div class="rvsets">${ss.map((x, j) => { const kv = rvSetKg(it, ss, j); return `<div class="rvsr2${rvAp(x) ? " ap" : ""}">
           <div class="rvsr2h"><em>${j + 1}</em>${rvSel(P_TIPOS.map(t => t[0]), x.tipo, `data-rvc="tipo" data-k="${K}" data-j="${j}" aria-label="Tipo de serie"`, v => (P_TIPOS.find(t => t[0] === v) || [v, v])[1])}<button class="rvx0" data-rv="rm" data-k="${K}" data-j="${j}" aria-label="Quitar serie">×</button></div>
@@ -5844,7 +5844,7 @@ function rvRender() {
   const DN = ["L", "M", "X", "J", "V", "S", "D"];
   const tira = aids.length ? `<div class="rvdias">${aids.map(id => { const x = R.ses[id] || { a: R.items.find(i => i.a.id === id).a }; const its = R.items.filter(i => i.a.id === id); const sb2 = its.filter(i => R.mesa.dec[i.key] === "sube").length;
     return `<button class="rvdia${id === R.dia ? " on" : ""}${x.hecho ? " ok" : " no"}" data-rv="dia" data-a="${esc(id)}"><span class="d">${DN[dow(x.a.fecha) - 1]} ${+x.a.fecha.slice(8)}</span><span class="t">${esc(x.a.titulo || "Entreno")}</span><span class="e">${x.hecho ? "Hecho" : "Sin hacer"}${sb2 ? ` · sube${sb2 > 1 ? "n" : ""} ${sb2}` : ""}</span></button>`; }).join("")}</div>` : "";
-  const x0 = R.ses[R.dia]; const its0 = R.items.filter(i => i.a.id === R.dia);
+  const x0 = R.ses[R.dia]; const its0 = rvOrdenItems(R.items.filter(i => i.a.id === R.dia));
   const cab = x0 ? `<div class="rvses"><div class="rvsesh"><b>${esc(x0.a.titulo || "Entreno")}</b><span>${esc(cap(fdate(x0.a.fecha, { weekday: "long", day: "numeric", month: "short" })))}</span></div>
     <div class="rvsesd">${[x0.hecho ? `<span class="ok">Hecho${x0.fechaReal && x0.fechaReal !== x0.a.fecha ? " el " + esc(fdate(x0.fechaReal, { weekday: "short", day: "numeric" })) : ""}</span>` : `<span class="no">Sin hacer</span>`, x0.dur != null ? `<span>${x0.dur} min</span>` : "", x0.rpe != null ? `<span>RPE sesión ${esc(fmt(x0.rpe, 1))}</span>` : "", `<span>${its0.length} ejercicios</span>`].filter(Boolean).join("")}</div>
     ${x0.com ? `<p class="rvsesc">«${esc(x0.com)}»</p>` : ""}
@@ -5927,6 +5927,8 @@ document.addEventListener("click", async e => {
       viewRev(); } catch (er) { b.disabled = false; toast(errMsg(er)); } return; }
     case "tab": R.tab = d.t; rvRender(); window.scrollTo(0, 0); return;
     case "dia": R.dia = d.a; rvRender(); return;
+    case "mv": { const a2 = R.nas.find(n => n.id === d.a); if (!a2) return; const base = [...((a2.contenido || {}).ejercicios || []).map((e2, ei) => { const it3 = R.items.find(i => !i.nuevo && i.nx && i.nx.aid === a2.id && i.nx.ei === ei); return it3 ? it3.key : "ei:" + ei; }), ...R.items.filter(i => i.nuevo && i.nx && i.nx.aid === a2.id).map(i => i.key)];
+      const o2 = rvOrden(a2.id, base); const i0 = o2.indexOf(d.t), i1 = i0 + (+d.s); if (i0 < 0 || i1 < 0 || i1 >= o2.length) return; [o2[i0], o2[i1]] = [o2[i1], o2[i0]]; M.orden[a2.id] = o2; R.dirty = true; break; }
     case "prox-modo": R.proxFull = d.v === "1"; R.proxOpen = new Set(); break;
     case "prox-ex": { R.proxOpen = R.proxOpen || new Set(); R.proxOpen.has(d.id) ? R.proxOpen.delete(d.id) : R.proxOpen.add(d.id); break; }
     case "prox-ir": { const it2 = rvGetIt(d.k); if (it2) { R.tab = "ej"; R.dia = it2.a.id; R.open.add(it2.key); rvRender(); setTimeout(() => { const el2 = document.querySelector(`.rvx[data-k="${CSS.escape(it2.key)}"]`); if (el2) el2.scrollIntoView({ block: "start", behavior: "smooth" }); }, 50); } return; }
@@ -6001,10 +6003,12 @@ async function rvGuardar(pub, btn) {
     if (pub) {
       // 1) semana siguiente
       const porA = {}; rvCambios().forEach(it => { (porA[it.nx.aid] = porA[it.nx.aid] || []).push(it); });
-      for (const a of R.nas) { const its = porA[a.id] || []; if (!its.length && !a._nuevo) continue; const cont = JSON.parse(JSON.stringify(a.contenido || {})); cont.ejercicios = cont.ejercicios || [];
-        its.filter(it => it.nuevo).forEach(it => { cont.ejercicios.push(JSON.parse(JSON.stringify(it.nE))); it.nx.ei = cont.ejercicios.length - 1; });
+      for (const a of R.nas) { const its = porA[a.id] || []; if (!its.length && !a._nuevo && !M.orden[a.id]) continue; const cont = JSON.parse(JSON.stringify(a.contenido || {})); cont.ejercicios = cont.ejercicios || [];
+        const tok = new Map(); cont.ejercicios.forEach((e2, ei) => { const it3 = R.items.find(i => !i.nuevo && i.nx && i.nx.aid === a.id && i.nx.ei === ei); tok.set(it3 ? it3.key : 'ei:' + ei, e2); });
+        its.filter(it => it.nuevo).forEach(it => { cont.ejercicios.push(JSON.parse(JSON.stringify(it.nE))); it.nx.ei = cont.ejercicios.length - 1; tok.set(it.key, cont.ejercicios[it.nx.ei]); });
         const fuera = its.filter(it => M.quitar[it.key]).map(it => cont.ejercicios[it.nx.ei]);
         its.filter(it => !M.quitar[it.key]).forEach(it => rvAplicaEj(it, cont.ejercicios[it.nx.ei])); cont.ejercicios = cont.ejercicios.filter(e => !fuera.includes(e));
+        if (M.orden[a.id]) { const ord = M.orden[a.id].map(t => tok.get(t)).filter(e => e && cont.ejercicios.includes(e)); cont.ejercicios = [...ord, ...cont.ejercicios.filter(e => !ord.includes(e))]; }
         if (a._nuevo) { const { id: _i, _nuevo, ...row } = a; await q(sb.from("assignments").insert({ ...row, id: uid(), contenido: cont })); } else await q(sb.from("assignments").update({ contenido: cont }).eq("id", a.id)); a.contenido = cont; }
       // 2) informe para el cliente
       let base = {}; try { base = await autoReport(R.cid, R.fin); } catch (er) { console.warn("autoReport", er); }
@@ -6051,6 +6055,7 @@ function rvProxima() {
   const body = dias.map(a => {
     const exs = ((a.contenido || {}).ejercicios || []).map((e, ei) => ({ e, ei, it: R.items.find(i => !i.nuevo && i.nx && i.nx.aid === a.id && i.nx.ei === ei) }));
     R.items.filter(i => i.nuevo && i.nx && i.nx.aid === a.id).forEach(it => exs.push({ e: it.nE, ei: -1, it }));
+    const ordT = rvOrden(a.id, exs.map(z => z.it ? z.it.key : 'ei:' + z.ei)); exs.sort((p1, p2) => ordT.indexOf(p1.it ? p1.it.key : 'ei:' + p1.ei) - ordT.indexOf(p2.it ? p2.it.key : 'ei:' + p2.ei));
     const filas = exs.map(({ e, ei, it }) => {
       const id = a.id + ":" + (it ? it.key : ei); const q2 = it && M.quitar[it.key]; const dec = it && M.dec[it.key];
       const tag = !it ? "" : it.nuevo ? `<i class="pt n">Nuevo</i>` : q2 ? `<i class="pt q">Quitado</i>` : M.cambio[it.key] ? `<i class="pt c">Cambiado</i>` : it.hasKg && dec === "sube" ? `<i class="pt s">${it.asist ? "Menos ayuda" : "Sube"}</i>` : it.hasKg && dec === "baja" ? `<i class="pt b">${it.asist ? "Más ayuda" : "Baja"}</i>` : (M.sets[it.key] || (M.opt[it.key] && Object.keys(M.opt[it.key]).some(k => k !== "para"))) ? `<i class="pt c">Editado</i>` : "";
@@ -6061,9 +6066,17 @@ function rvProxima() {
       const det = abierto ? `<div class="pxs">${ss.map((x, j) => { const kv = it ? rvSetKg(it, ss, j) : num(x.kg); return `<div class="pxr${esAprox(x) || rvAp(x) ? " ap" : ""}"><em>${j + 1}</em><span>${esc(serieTxt(x, kv))}</span></div>`; }).join("")}
         ${(it && M.nc[it.key]) ? `<div class="rvnota cl"><i>Cliente</i>${esc(M.nc[it.key])}</div>` : ""}${(it && ((M.opt[it.key] || {}).grabar ?? (it.nE || {}).grabar)) || (!it && e.grabar) ? `<div class="rvnota cam"><i>📹 Vídeo</i>Graba una serie</div>` : ""}
         ${it ? `<button class="lnkb" data-rv="prox-ir" data-k="${esc(it.key)}">Editar este ejercicio</button>` : ""}</div>` : "";
-      return `<div class="pxe${q2 ? " out" : ""}"><button class="pxh" data-rv="prox-ex" data-id="${esc(id)}" aria-expanded="${abierto}"><span class="pxn">${e.bloque ? `<em>${esc(e.bloque)}</em>` : ""}<b>${esc(nombre)}</b>${tag}</span><span class="pxsum">${resumen}</span></button>${det}</div>`;
+      const tk2 = it ? it.key : "ei:" + ei; return `<div class="pxe${q2 ? " out" : ""}"><span class="rvmv v"><button data-rv="mv" data-a="${esc(a.id)}" data-t="${esc(tk2)}" data-s="-1" aria-label="Subir">↑</button><button data-rv="mv" data-a="${esc(a.id)}" data-t="${esc(tk2)}" data-s="1" aria-label="Bajar">↓</button></span><button class="pxh" data-rv="prox-ex" data-id="${esc(id)}" aria-expanded="${abierto}"><span class="pxn">${e.bloque ? `<em>${esc(e.bloque)}</em>` : ""}<b>${esc(nombre)}</b>${tag}</span><span class="pxsum">${resumen}</span></button>${det}</div>`;
     }).join("");
     return `<section class="pxd"><div class="pxdh"><b>${esc(a.titulo || "Entreno")}</b><span>${esc(cap(fdate(a.fecha, { weekday: "long", day: "numeric", month: "short" })))}${a._nuevo ? " · se crea al publicar" : ""}</span></div>${filas || `<p class="rvnx0">Sin ejercicios</p>`}</section>`;
   }).join("");
   return `<div class="pxtop"><span>${dias.length} ${dias.length === 1 ? "entreno" : "entrenos"} · ${tot.ej} ejercicios · ${tot.series} series de trabajo</span><div class="rvseg"><button class="${full ? "" : "on"}" data-rv="prox-modo" data-v="0">Resumen</button><button class="${full ? "on" : ""}" data-rv="prox-modo" data-v="1">Detalle</button></div></div>${body}`;
+}
+
+// Orden de los ejercicios de un entreno de la semana siguiente: el guardado en la revisión o el programado
+function rvOrden(aid, base) { const M = RV.m.mesa; const o = (M.orden[aid] || []).filter(t => base.includes(t)); return [...o, ...base.filter(t => !o.includes(t))]; }
+function rvOrdenItems(its) {
+  const R = RV.m; const aid = (its.find(i => i.nx) || {}).nx?.aid; if (!aid || !R.mesa.orden[aid]) return its;
+  const ord = R.mesa.orden[aid]; const pos = i => { const p2 = i.nx && i.nx.aid === aid ? ord.indexOf(i.key) : -1; return p2 < 0 ? 999 : p2; };
+  return its.map((i, n) => [i, n]).sort((x, y) => pos(x[0]) - pos(y[0]) || x[1] - y[1]).map(x => x[0]);
 }
