@@ -2589,7 +2589,7 @@ async function viewInicio() {
     q(sb.from("events").select("*").gte("fecha", t).lte("fecha", addDays(t, 45)).order("fecha")),
     q(sb.from("leads").select("id,nombre,objetivo,estado,created_at,estado_en").order("created_at", { ascending: false }).limit(30)).catch(() => []),
     q(sb.from("onboarding").select("client_id,enviado_en,revisado").eq("revisado", false)).catch(() => []),
-    q(sb.from("reports").select("id,client_id,fecha").eq("publicado", false)).catch(() => []), q(sb.from("reports").select("id,client_id,respondido_en").gte("respondido_en", sinceTs)).catch(() => []), q(sb.from("encuesta_respuestas").select("id,client_id,permiso,created_at").eq("publicada", false).gte("created_at", new Date(Date.now() - 4 * 864e5).toISOString())).catch(() => []), q(sb.from("assignments").select("id,client_id,titulo,fecha,resultado").eq("hecho", false).gte("fecha", addDays(t, -6)).lt("fecha", t)).catch(() => [])]);
+    q(sb.from("reports").select("id,client_id,fecha").eq("publicado", false)).catch(() => []), q(sb.from("reports").select("id,client_id,respondido_en").gte("respondido_en", sinceTs).not("respuesta", "is", null)).catch(() => []), q(sb.from("encuesta_respuestas").select("id,client_id,permiso,created_at").eq("publicada", false).gte("created_at", new Date(Date.now() - 4 * 864e5).toISOString())).catch(() => []), q(sb.from("assignments").select("id,client_id,titulo,fecha,resultado").eq("hecho", false).gte("fecha", addDays(t, -6)).lt("fecha", t)).catch(() => [])]);
   const sysHtml = await sysP;
   const [wl35, ca35, raT] = await extraP;
   const loadBy = {}; const addL = (cid, f, v) => { if (!v) return; const o = loadBy[cid] = loadBy[cid] || {}; o[f] = (o[f] || 0) + v; };
