@@ -2617,3 +2617,7 @@ button.wkclock{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-c
   .rvinfgrid .rvinfed,.rvinfgrid.vista .rvinfed{display:block}
   .rvinfgrid .rvliveb,.rvinfgrid.vista .rvliveb{display:block;position:sticky;top:120px;max-height:calc(100vh - 210px);overflow:auto;border:1px solid #e1e2de;border-radius:16px;padding:12px;background:var(--surface);box-shadow:0 10px 30px -18px rgba(28,31,34,.45)}
 }
+.rvkx{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) 30px;gap:6px;margin-top:8px}
+.rvkx input{border:0;background:var(--surface-2);border-radius:8px;padding:8px;font:inherit;font-size:13.5px;min-width:0;height:38px;box-sizing:border-box}.rvkx input:first-child{font-weight:700}
+.rvkx button{all:unset;cursor:pointer;display:grid;place-items:center;border-radius:8px;background:var(--surface-2);color:var(--muted);font-weight:800}
+.rvkxq{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.rvkxq button{all:unset;cursor:pointer;font-size:12.5px;font-weight:700;padding:6px 10px;border-radius:999px;border:1.5px dashed var(--line-2,#c9ccc7);color:var(--muted)}

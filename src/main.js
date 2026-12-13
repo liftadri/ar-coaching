@@ -5950,6 +5950,8 @@ document.addEventListener("click", async e => {
       else if (k.startsWith("vis:")) { const v = k.slice(4); const o = new Set(M.rep.ocultar || ((R.rp && R.rp.visual) || {}).ocultar || []); o.has(v) ? o.delete(v) : o.add(v); M.rep.ocultar = [...o]; }
       else { const o = new Set(M.rep.off || []); o.has(k) ? o.delete(k) : o.add(k); M.rep.off = [...o]; } R.dirty = true; break; }
     case "inf-vista": R.infVista = d.v === "1"; break;
+    case "kx-add": { M.rep = M.rep || {}; (M.rep.kpiExtra = M.rep.kpiExtra || []).push({ l: d.l, v: "", n: "" }); R.dirty = true; rvRender(); setTimeout(() => { const ins = document.querySelectorAll('input[data-rvc="kx"][data-f="' + (d.l ? "v" : "l") + '"]'); const el2 = ins[ins.length - 1]; if (el2) el2.focus(); }, 30); return; }
+    case "kx-del": { (M.rep.kpiExtra || []).splice(+d.i, 1); R.dirty = true; break; }
     case "inf-add": rvListaEd(d.k).push(""); R.dirty = true; break;
     case "inf-del": rvListaEd(d.k).splice(+d.i, 1); R.dirty = true; break;
     case "inf-mv": { const l = rvListaEd(d.k); const n = +d.i, m = n + (+d.s); if (m >= 0 && m < l.length) [l[n], l[m]] = [l[m], l[n]]; R.dirty = true; break; }
@@ -5999,13 +6001,14 @@ document.addEventListener("change", e => {
   else if (d.rvc === "nota") { const o = M.opt[d.k] || {}; const v = t.value.trim(); const box = o.para === "yo" ? M.yo : M.nc; if (v) box[d.k] = v; else delete box[d.k]; }
   else if (d.rvc === "titular") { M.titular = t.value; R.dirty = true; return; }
   else if (d.rvc === "inf-t" || d.rvc === "inf-p") { const l = rvListaEd(d.k); const cur = splitItem(l[+d.i] || ""); const tt = d.rvc === "inf-t" ? t.value.trim() : cur.t || ""; const pp = d.rvc === "inf-p" ? t.value.trim() : cur.p || ""; l[+d.i] = pp ? `${tt} | ${pp}` : tt; R.dirty = true; return; }
+  else if (d.rvc === "kx") { M.rep = M.rep || {}; const x = (M.rep.kpiExtra || [])[+d.i]; if (x) x[d.f] = t.value.trim(); R.dirty = true; clearTimeout(rvLiveT); rvLive(); return; }
   else if (d.rvc === "inf-video") { M.rep = M.rep || {}; M.rep.video = t.value.trim(); R.dirty = true; return; }
   else if (d.rvc === "mensaje") { M.mensaje = t.value; M.msgMan = true; R.dirty = true; return; }
   else if (d.rvc === "analisis") { M.analisis = t.value; M.anaMan = true; R.dirty = true; return; }
   else return;
   R.dirty = true; const y = window.scrollY; rvRender(); window.scrollTo(0, y);
 });
-document.addEventListener("input", e => { const t = e.target; if (!t || !t.dataset || !RV.m) return; const M = RV.m.mesa; if (RV.m.tab === "msg" && t.dataset.rvc) { if (t.dataset.rvc === "inf-t" || t.dataset.rvc === "inf-p") { const l = rvListaEd(t.dataset.k); const cur = splitItem(l[+t.dataset.i] || ""); const tt = t.dataset.rvc === "inf-t" ? t.value : cur.t || ""; const pp = t.dataset.rvc === "inf-p" ? t.value : cur.p || ""; l[+t.dataset.i] = pp ? `${tt} | ${pp}` : tt; } clearTimeout(rvLiveT); rvLiveT = setTimeout(rvLive, 150); } if (t.dataset.rvc === "mensaje") { M.mensaje = t.value; M.msgMan = true; } else if (t.dataset.rvc === "analisis") { M.analisis = t.value; M.anaMan = true; } else if (t.dataset.rvc === "titular") M.titular = t.value; });
+document.addEventListener("input", e => { const t = e.target; if (!t || !t.dataset || !RV.m) return; const M = RV.m.mesa; if (RV.m.tab === "msg" && t.dataset.rvc) { if (t.dataset.rvc === "kx") { const x = ((M.rep || {}).kpiExtra || [])[+t.dataset.i]; if (x) x[t.dataset.f] = t.value; } if (t.dataset.rvc === "inf-t" || t.dataset.rvc === "inf-p") { const l = rvListaEd(t.dataset.k); const cur = splitItem(l[+t.dataset.i] || ""); const tt = t.dataset.rvc === "inf-t" ? t.value : cur.t || ""; const pp = t.dataset.rvc === "inf-p" ? t.value : cur.p || ""; l[+t.dataset.i] = pp ? `${tt} | ${pp}` : tt; } clearTimeout(rvLiveT); rvLiveT = setTimeout(rvLive, 150); } if (t.dataset.rvc === "mensaje") { M.mensaje = t.value; M.msgMan = true; } else if (t.dataset.rvc === "analisis") { M.analisis = t.value; M.anaMan = true; } else if (t.dataset.rvc === "titular") M.titular = t.value; });
 // Aplica a un ejercicio de la semana siguiente lo marcado en la revisión
 function rvAplicaEj(it, e) {
   const M = RV.m.mesa, o = M.opt[it.key] || {}; const dec = M.dec[it.key]; const k = rvKg(it, dec);
@@ -6037,7 +6040,7 @@ function rvListas() {
 function rvRepSync() {
   const R = RV.m, M = R.mesa, base = R.base || {}; const rp = M.rep || {}; const off = new Set(rp.off || []);
   const L = rvListas(); RV_SECS.forEach(([k]) => { if (off.has(k)) L[k] = []; });
-  const kpis = {}; Object.entries(base.kpis || {}).forEach(([k, v]) => { if (!off.has("kpi:" + k)) kpis[k] = v; });
+  const kpis = {}; Object.entries(base.kpis || {}).forEach(([k, v]) => { if (!off.has("kpi:" + k)) kpis[k] = v; }); (rp.kpiExtra || []).filter(x => x.l && x.v).forEach(x => { kpis[x.l] = { valor: x.v, nota: x.n || "" }; });
   const ocu = rp.ocultar || ((R.rp && R.rp.visual) || {}).ocultar || []; const vk = ocu.slice().sort().join(",");
   R.vis = R.vis || {}; if (!R.vis[vk] && !R.visP) { R.visP = repVisual(R.cid, R.fin, ocu).then(v => { R.vis[vk] = v; R.visP = null; rvLive(); }).catch(() => { R.vis[vk] = { ocultar: ocu }; R.visP = null; }); }
   return { id: (R.rp && R.rp.id) || "prev", client_id: R.cid, fecha: R.fin, semana: base.semana || (R.rp && R.rp.semana) || "", titular: M.titular || rvTitular(), kpis, logros: L.logros, mejorar: L.mejorar, tener_en_cuenta: L.tener_en_cuenta, foco: L.foco, mensaje: off.has("mensaje") ? "" : M.mensaje, mostrar_peso: rp.peso != null ? rp.peso : R.rp ? R.rp.mostrar_peso !== false : true, visual: R.vis[vk] || null };
@@ -6048,7 +6051,7 @@ async function rvBase() { const R = RV.m; if (!R.base) { try { R.base = await au
 async function rvReporte() {
   const R = RV.m, M = R.mesa; const base = await rvBase(); const rp = M.rep || {}; const off = new Set(rp.off || []);
   const L = rvListas(); RV_SECS.forEach(([k]) => { if (off.has(k)) L[k] = []; });
-  const kpis = {}; Object.entries(base.kpis || {}).forEach(([k, v]) => { if (!off.has("kpi:" + k)) kpis[k] = v; });
+  const kpis = {}; Object.entries(base.kpis || {}).forEach(([k, v]) => { if (!off.has("kpi:" + k)) kpis[k] = v; }); (rp.kpiExtra || []).filter(x => x.l && x.v).forEach(x => { kpis[x.l] = { valor: x.v, nota: x.n || "" }; });
   const rep = { client_id: R.cid, fecha: R.fin, semana: base.semana || (R.rp && R.rp.semana) || "", titular: M.titular || rvTitular(), kpis, logros: L.logros, mejorar: L.mejorar, tener_en_cuenta: L.tener_en_cuenta, foco: L.foco, mensaje: off.has("mensaje") ? "" : M.mensaje, mostrar_peso: rp.peso != null ? rp.peso : R.rp ? R.rp.mostrar_peso !== false : true, video_url: rp.video != null ? rp.video : (R.rp && R.rp.video_url) || null, publicado: true, publicado_en: new Date().toISOString(), autor: M.autor === "ia" ? "claude" : "adrian" };
   const ocu = rp.ocultar || ((R.rp && R.rp.visual) || {}).ocultar || [];
   try { rep.visual = await repVisual(R.cid, R.fin, ocu); } catch (er) { console.warn("visual", er); }
@@ -6193,7 +6196,9 @@ function rvInformeEd() {
       <button class="rvadd2" data-rv="inf-add" data-k="${k}">+ Añadir</button>${rp.listas && rp.listas[k] ? `<button class="lnkb" data-rv="inf-auto" data-k="${k}">Volver a lo automático</button>` : ""}`}</section>`; };
   setTimeout(rvLive, 0);
   return `<div class="rvinfseg"><button class="${R.infVista ? "" : "on"}" data-rv="inf-vista" data-v="0">Editar</button><button class="${R.infVista ? "on" : ""}" data-rv="inf-vista" data-v="1">Vista en vivo</button></div><div class="rvinfgrid${R.infVista ? " vista" : ""}"><div class="rvinfed"><div class="f"><label>Titular</label><input data-rvc="titular" value="${esc(M.titular)}"></div>
-    <section class="rvinf"><div class="rvinfh"><b>Datos de arriba</b></div><div class="rvsws">${sw("peso", "Peso medio", peso)}${kp.map(k => sw("kpi:" + k, cap(k), !off.has("kpi:" + k))).join("")}</div></section>
+    <section class="rvinf"><div class="rvinfh"><b>Datos de arriba</b></div><div class="rvsws">${sw("peso", "Peso medio", peso)}${kp.map(k => sw("kpi:" + k, cap(k), !off.has("kpi:" + k))).join("")}</div>
+      ${(rp.kpiExtra || []).map((x, n) => `<div class="rvkx"><input data-rvc="kx" data-f="l" data-i="${n}" value="${esc(x.l || "")}" placeholder="Nombre (Pasos)"><input data-rvc="kx" data-f="v" data-i="${n}" value="${esc(x.v || "")}" placeholder="Valor (9.850)"><input data-rvc="kx" data-f="n" data-i="${n}" value="${esc(x.n || "")}" placeholder="Nota (+1.200)"><button data-rv="kx-del" data-i="${n}" aria-label="Quitar dato">×</button></div>`).join("")}
+      <div class="rvkxq">${["Pasos", "Cintura", "Récord", "Sesiones de tatami", "Minutos de cardio"].map(l => `<button data-rv="kx-add" data-l="${l}">+ ${l}</button>`).join("")}<button data-rv="kx-add" data-l="">+ Otro</button></div></section>
     <section class="rvinf"><div class="rvinfh"><b>Bloques visuales</b></div><div class="rvsws">${RV_BLOQ.map(([k, l]) => sw("vis:" + k, l.replace(/ \(.*\)/, ""), !ocu.has(k))).join("")}</div></section>
     ${RV_SECS.map(([k, t]) => lista(k, t)).join("")}
     <section class="rvinf${off.has("mensaje") ? " off" : ""}"><div class="rvinfh"><b>Mensaje para ${nom}</b>${sw("mensaje", off.has("mensaje") ? "Oculto" : "Se ve", !off.has("mensaje"))}</div>
