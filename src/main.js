@@ -5819,7 +5819,7 @@ function rvRender() {
       ${rvKpi("Peso medio", kp.peso != null ? fmt(kp.peso) + " kg" : "—", ...(kp.peso != null && kp.pesoP != null ? [dlt(kp.peso, kp.pesoP, " kg")[0], ""] : ["", ""]), "#0f8b8d")}
       ${rvKpi("Sueño medio", kp.sueno != null ? fmt(kp.sueno) + " h" : "—", ...D(dlt(kp.sueno, kp.suenoP, " h")), "#7a5af5")}
       ${rvKpi("Bienestar", kp.bien != null ? fmt(kp.bien, 1) + " / 5" : "—", ...D(dlt(kp.bien, kp.bienP, "")), "#1d7f55")}
-      ${rvKpi("Al techo", kp.conKg ? `${kp.techo} de ${kp.conKg}` : "—", "", "", "#d97706")}
+      ${rvKpi("Listos para subir carga", kp.conKg ? `${kp.techo} de ${kp.conKg}` : "—", kp.conKg ? "techo de reps con el RIR pedido" : "", "", "#d97706")}
       ${rvKpi("Cuestionarios", `${kp.cuest} de 7`, "", "", "#2a6fdb")}</div>
     ${R.coms.length ? `<h3 class="rvsub">Comentarios de ${esc(R.c.nombre.split(" ")[0])}</h3>${R.coms.map(x => `<div class="rvcom"><span>${esc(fdate(x.f, { weekday: "short", day: "numeric" }))}</span>${esc(x.t)}</div>`).join("")}` : ""}`;
   const aids = [...new Set(R.items.map(i => i.a.id))]; if (!aids.includes(R.dia)) R.dia = aids[0] || null;
