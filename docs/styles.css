@@ -2531,3 +2531,6 @@ button.wkclock{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-c
 .rvdone span{display:inline-flex;flex-direction:column;align-items:center;min-width:58px;padding:6px 9px;border-radius:9px;background:#e7eef9;color:#1f4fa8;line-height:1.15}
 .rvdone b{font-size:15px;font-weight:800}.rvdone i{font-style:normal;font-size:11px;font-weight:700;opacity:.8}
 .rvdone .z-t{background:#dff2e8;color:#16603f}.rvdone .z-b{background:#fbf2d3;color:#7a5c00}.rvdone .z-n{background:var(--surface-2);color:var(--muted)}
+.rvprog{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:10px;background:#fbf2d3;color:#6b5a1a;font-size:13.5px;font-weight:600}
+.rvprog span{flex:1}.rvprog .btn{flex:none}.rvprog.ok{background:#dff2e8;color:#16603f}
+.rvx.s-hecho{border-left-color:#1d7f55}

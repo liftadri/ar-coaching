@@ -5703,9 +5703,9 @@ function rvCmp(series, done) {
     const st = hi == null || r == null ? "o" : r >= hi && (obj == null || num(y.rir) == null || num(y.rir) >= obj) ? "t" : r < lo ? "b" : "o"; return { y, x, st }; });
 }
 function rvStatus(series, done) {
-  if (!done.length) return "no"; const c = rvCmp(series, done); if (c.every(z => z.st === "t")) return "techo"; if (c.some(z => z.st === "b")) return "bajo"; return "ok";
+  if (!done.length) return "no"; if (done.every(y => num(y.reps) == null && num(y.kg) == null)) return "hecho"; const c = rvCmp(series, done); if (c.every(z => z.st === "t")) return "techo"; if (c.some(z => z.st === "b")) return "bajo"; return "ok";
 }
-const RV_PILL = { techo: ["Techo", "t"], bajo: ["Por debajo", "b"], no: ["No hecho", "n"], ok: ["En rango", "o"] };
+const RV_PILL = { hecho: ["Hecho", "t"], techo: ["Techo", "t"], bajo: ["Por debajo", "b"], no: ["No hecho", "n"], ok: ["En rango", "o"] };
 const RV_HAB = [["sueno", "Sueño", ["Va bien", "Acostarse antes", "Rutina sin pantallas", "Siesta corta"]], ["pasos", "Pasos", ["Va bien", "Subir los pasos", "Paseos cortos"]], ["estres", "Estrés", ["Va bien", "Respiración 5 min", "Descanso activo"]], ["agua", "Hidratación", ["No decir nada", "Recordar beber agua"]], ["dias", "Días de entreno", ["Igual", "Cambian esta semana"]]];
 const RV_HABCLI = { "Acostarse antes": "acostarte un poco antes", "Rutina sin pantallas": "dejar las pantallas un rato antes de dormir", "Siesta corta": "una siesta corta si puedes", "Subir los pasos": "sumar algunos pasos más al día", "Paseos cortos": "hacer paseos cortos", "Respiración 5 min": "cinco minutos de respiración tranquila al día", "Descanso activo": "algún rato de descanso activo", "Recordar beber agua": "beber agua a lo largo del día" };
 const RV_NOTAS = ["Cuida la técnica", "Baja más lento", "Rango completo", "Graba una serie", "Si molesta, para", "Sube solo si sale fácil"];
@@ -5721,8 +5721,10 @@ async function viewRevCli(cid) {
     q(sb.from("reviews").select("*").eq("client_id", cid).eq("fecha", fin)),
     q(sb.from("reports").select("*").eq("client_id", cid).eq("fecha", fin))]);
   const c = cl.find(x => x.id === cid) || (S.coach.arch || []).find(x => x.id === cid); if (!c) { shell("Revisiones", `<div class="empty">Cliente no encontrado.</div>`); return; }
-  const rv = rvs[0] || null, rp = rps.find(r => r.publicado) || rps[0] || null; const mesa = JSON.parse(JSON.stringify(((rv && rv.datos) || {}).mesa || {}));
-  ["dec", "sets", "opt", "nc", "yo", "cambio", "hab"].forEach(k => mesa[k] = mesa[k] || {});
+  const rv = rvs[0] || null, rp = rps.find(r => r.publicado) || rps[0] || null; const mesa = RV.keep && RV.keep.cid === cid ? RV.keep.mesa : JSON.parse(JSON.stringify(((rv && rv.datos) || {}).mesa || {})); const keepUi = RV.keep && RV.keep.cid === cid ? RV.keep : null; RV.keep = null;
+  ["dec", "sets", "opt", "nc", "yo", "cambio", "hab", "copia"].forEach(k => mesa[k] = mesa[k] || {});
+  // Entrenos de la semana siguiente que aún no existen: copia del de esta semana, se crean al publicar
+  as.filter(a => a.tipo === "workout" && mesa.copia[a.id]).forEach(a => { if (!nas.some(n => n.fecha === addDays(a.fecha, 7) && tKey(n.titulo) === tKey(a.titulo))) nas.push({ id: "nuevo-" + a.id, _nuevo: true, client_id: cid, fecha: addDays(a.fecha, 7), orden: a.orden, tipo: "workout", titulo: a.titulo, programa: a.programa || null, contenido: JSON.parse(JSON.stringify(a.contenido || {})), visible: true, hecho: false }); });
   // Ejercicios de la semana revisada y su pareja en la semana siguiente
   const usados = new Set(); const items = [];
   as.filter(a => a.tipo === "workout" && a.visible !== false).forEach(a => {
@@ -5758,7 +5760,7 @@ async function viewRevCli(cid) {
   if (mesa.analisis == null && rv && rv.analisis) { mesa.analisis = rv.analisis; mesa.anaMan = true; }
   if (mesa.mensaje == null && rv && rv.mensaje) { mesa.mensaje = rv.mensaje; mesa.msgMan = true; }
   if (mesa.titular == null && rp && rp.titular) mesa.titular = rp.titular;
-  RV.m = { c, cid, ini, fin, nIni, items, nas, rv, rp, mesa, kp, alertas, coms, ses, dia: RV.m && RV.m.cid === cid ? RV.m.dia : null, tab: RV.m && RV.m.cid === cid ? RV.m.tab : "sem", open: new Set(), dirty: false };
+  RV.m = { c, cid, ini, fin, nIni, items, nas, rv, rp, mesa, kp, alertas, coms, ses, dia: keepUi ? keepUi.dia : RV.m && RV.m.cid === cid ? RV.m.dia : null, tab: keepUi ? keepUi.tab : RV.m && RV.m.cid === cid ? RV.m.tab : "sem", open: new Set(), dirty: false };
   shell(c.nombre, `<div class="rvwrap rvm" id="rvm"></div>`, { crumb: [["rev", "Revisiones"], [null, c.nombre, true]] });
   rvRender();
 }
@@ -5788,7 +5790,7 @@ function rvEx(it) {
   const desc0 = o.desc ?? (nE.descanso || ((nE.series || [])[0] || {}).desc || ""), tempo0 = o.tempo ?? (nE.tempo || ""), dep0 = o.dep ?? "";
   return `<div class="rvx s-${it.st}${op ? " open" : ""}" data-k="${K}">
     <div class="rvxh"><div class="rvxn"><b>${esc(it.e.nombre)}</b><small>Pedido ${esc(presSummary(it.e) || it.e.sxr || "")}${(it.e.series || []).find(x => !esAprox(x) && effTxt(x)) ? " · " + esc(effTxt((it.e.series || []).find(x => !esAprox(x) && effTxt(x)))) : ""}</small></div><span class="rvpill ${pl[1]}">${pl[0]}</span></div>
-    <div class="rvdone">${it.done.length ? it.cmp.map(z => `<span class="z-${z.st}"><b>${z.y.kg != null && z.y.kg !== "" ? esc(fmt(num(z.y.kg), 2)) + "×" : ""}${esc(z.y.reps ?? "?")}</b>${z.y.rir != null && z.y.rir !== "" ? `<i>RIR ${esc(z.y.rir)}</i>` : z.y.rpe ? `<i>RPE ${esc(z.y.rpe)}</i>` : ""}</span>`).join("") : `<span class="z-n"><b>No lo registró</b></span>`}</div>
+    <div class="rvdone">${it.done.length ? it.cmp.map(z => `<span class="z-${z.st}"><b>${num(z.y.reps) == null && num(z.y.kg) == null ? "✓" : (z.y.kg != null && z.y.kg !== "" ? esc(fmt(num(z.y.kg), 2)) + "×" : "") + esc(z.y.reps ?? "?")}</b>${num(z.y.reps) == null && num(z.y.kg) == null ? `<i>Serie ${esc(z.y.serie || "")}</i>` : ""}${z.y.rir != null && z.y.rir !== "" ? `<i>RIR ${esc(z.y.rir)}</i>` : z.y.rpe ? `<i>RPE ${esc(z.y.rpe)}</i>` : ""}</span>`).join("") : `<span class="z-n"><b>No lo registró</b></span>`}</div>
     ${it.hasKg && it.nE ? `<div class="rvdec">${["baja", "igual", "sube"].map(d => `<button data-rv="dec" data-k="${K}" data-d="${d}" class="${dec === d ? "on d-" + d : ""}">${d === "baja" ? "Bajar" : d === "igual" ? "Mantener" : "Subir"}</button>`).join("")}</div>` : ""}
     <div class="rvnx k-${it.hasKg ? dec : "igual"}"><span>Próxima</span>${rvNextTxt(it)}</div>
     ${M.yo[it.key] ? `<div class="rvnota yo"><i>Solo tú</i>${esc(M.yo[it.key])}</div>` : ""}${M.nc[it.key] ? `<div class="rvnota cl"><i>Cliente</i>${esc(M.nc[it.key])}</div>` : ""}
@@ -5824,7 +5826,8 @@ function rvRender() {
   const x0 = R.ses[R.dia]; const its0 = R.items.filter(i => i.a.id === R.dia);
   const cab = x0 ? `<div class="rvses"><div class="rvsesh"><b>${esc(x0.a.titulo || "Entreno")}</b><span>${esc(cap(fdate(x0.a.fecha, { weekday: "long", day: "numeric", month: "short" })))}</span></div>
     <div class="rvsesd">${[x0.hecho ? `<span class="ok">Hecho${x0.fechaReal && x0.fechaReal !== x0.a.fecha ? " el " + esc(fdate(x0.fechaReal, { weekday: "short", day: "numeric" })) : ""}</span>` : `<span class="no">Sin hacer</span>`, x0.dur != null ? `<span>${x0.dur} min</span>` : "", x0.rpe != null ? `<span>RPE sesión ${esc(fmt(x0.rpe, 1))}</span>` : "", `<span>${its0.length} ejercicios</span>`].filter(Boolean).join("")}</div>
-    ${x0.com ? `<p class="rvsesc">«${esc(x0.com)}»</p>` : ""}</div>` : "";
+    ${x0.com ? `<p class="rvsesc">«${esc(x0.com)}»</p>` : ""}
+    ${R.mesa.copia[R.dia] ? `<div class="rvprog ok"><span>Próxima semana programada igual que esta. Se crea al publicar.</span><button class="lnkb" data-rv="prog-no" data-a="${esc(R.dia)}">Deshacer</button></div>` : its0.length && its0.every(i => !i.nE) ? `<div class="rvprog"><span>Este entreno aún no está programado la semana que viene.</span><button class="btn sm rvbig" data-rv="prog" data-a="${esc(R.dia)}">Programar igual</button></div>` : ""}</div>` : "";
   const dias = tira + cab + its0.map(rvEx).join("");
   const ej = R.items.length ? dias : `<div class="empty">No había entrenos de fuerza esta semana.</div>`;
   const hab = RV_HAB.map(([k, l, ops]) => { const v = M.hab[k] || ops[0]; const dato = k === "sueno" ? (kp.sueno != null ? fmt(kp.sueno) + " h de media" : "sin datos") : k === "estres" ? (kp.estres != null ? fmt(kp.estres, 1) + " de 5 (5 es muy tranquilo)" : "sin datos") : k === "dias" ? [...new Set(R.nas.map(n => fdate(n.fecha, { weekday: "long" })))].join(", ") || "sin programar" : "";
@@ -5900,6 +5903,8 @@ document.addEventListener("click", async e => {
       viewRev(); } catch (er) { b.disabled = false; toast(errMsg(er)); } return; }
     case "tab": R.tab = d.t; rvRender(); window.scrollTo(0, 0); return;
     case "dia": R.dia = d.a; rvRender(); return;
+    case "prog": { M.copia[d.a] = true; RV.keep = { cid: R.cid, mesa: M, tab: R.tab, dia: R.dia }; const y = window.scrollY; await viewRevCli(R.cid); window.scrollTo(0, y); toast("Programado igual que esta semana. Ajusta lo que quieras y se crea al publicar"); return; }
+    case "prog-no": { delete M.copia[d.a]; RV.keep = { cid: R.cid, mesa: M, tab: R.tab, dia: R.dia }; await viewRevCli(R.cid); return; }
     case "dec": M.dec[d.k] = d.d; R.dirty = true; break;
     case "open": R.open.has(d.k) ? R.open.delete(d.k) : R.open.add(d.k); break;
     case "dk": { const ss = rvEditSets(it); ss[+d.j].dk += (+d.s) * it.inc; R.dirty = true; break; }
@@ -5954,7 +5959,8 @@ async function rvGuardar(pub, btn) {
     if (pub) {
       // 1) semana siguiente
       const porA = {}; rvCambios().forEach(it => { (porA[it.nx.aid] = porA[it.nx.aid] || []).push(it); });
-      for (const [aid, its] of Object.entries(porA)) { const a = R.nas.find(n => n.id === aid); const cont = JSON.parse(JSON.stringify(a.contenido || {})); its.forEach(it => rvAplicaEj(it, cont.ejercicios[it.nx.ei])); await q(sb.from("assignments").update({ contenido: cont }).eq("id", aid)); a.contenido = cont; }
+      for (const a of R.nas) { const its = porA[a.id] || []; if (!its.length && !a._nuevo) continue; const cont = JSON.parse(JSON.stringify(a.contenido || {})); its.forEach(it => rvAplicaEj(it, cont.ejercicios[it.nx.ei]));
+        if (a._nuevo) { const { id: _i, _nuevo, ...row } = a; await q(sb.from("assignments").insert({ ...row, id: uid(), contenido: cont })); } else await q(sb.from("assignments").update({ contenido: cont }).eq("id", a.id)); a.contenido = cont; }
       // 2) informe para el cliente
       let base = {}; try { base = await autoReport(R.cid, R.fin); } catch (er) { console.warn("autoReport", er); }
       const foco = [...(base.foco || [])]; R.items.filter(i => M.nc[i.key]).forEach(i => foco.push(`${i.e.nombre} | ${M.nc[i.key]}`));
