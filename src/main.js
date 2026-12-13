@@ -5886,7 +5886,7 @@ function rvRender() {
     <div class="rvtabs" role="tablist">${T.map(([k, l]) => `<button role="tab" aria-selected="${R.tab === k}" data-rv="tab" data-t="${k}">${l}</button>`).join("")}</div>
     <datalist id="rvreps">${["1", "2", "3", "4", "5", "6", "8", "10", "12", "15", "20", "3–5", "4–6", "5–7", "6–8", "8–10", "10–12", "12–15", "15–20", "Máx", "3/lado", "30 s"].map(v => `<option value="${v}">`).join("")}</datalist>
     <div class="rvpane">${R.tab === "sem" ? sem : R.tab === "ej" ? ej : R.tab === "prox" ? rvProxima() : R.tab === "hab" ? hab : msg}</div>
-    <div class="rvfoot"><span>${nC} ${nC === 1 ? "cambio" : "cambios"}</span><button class="btn" data-rv="guardar">Guardar borrador</button><button class="btn rvpub" data-rv="publicar">Publicar</button></div>`;
+    <div class="rvfoot"><span>${nC} ${nC === 1 ? "cambio" : "cambios"}</span><button class="btn rvver" data-rv="ver" aria-label="Vista previa">Ver</button><button class="btn" data-rv="guardar">Guardar</button><button class="btn rvpub" data-rv="publicar">Publicar</button></div>`;
   el.querySelectorAll("textarea").forEach(grow);
 }
 const rvLw = s => String(s || "").toLowerCase();
@@ -5972,7 +5972,10 @@ document.addEventListener("click", async e => {
     case "hab": M.hab[d.h] = d.v; R.dirty = true; break;
     case "rehacer": if (d.w === "msg") M.msgMan = false; else M.anaMan = false; break;
     case "guardar": await rvGuardar(false, b); return;
-    case "publicar": if (!confirm(`¿Publicar la revisión? ${R.c.nombre.split(" ")[0]} la verá y se aplican los cambios a su semana que viene.`)) return; await rvGuardar(true, b); return;
+    case "ver": { b.disabled = true; try { if (!M.msgMan) M.mensaje = rvMensaje(); if (!M.anaMan) M.analisis = rvAnalisis(); const r = await rvReporte();
+      sheet(`<h2>Vista del cliente</h2><p class="tiny muted" style="margin:-4px 0 0">Así la verá ${esc(R.c.nombre.split(" ")[0])} cuando publiques. Todavía no la ve.</p><div class="rp">${reportHTML({ ...r, id: (R.rp && R.rp.id) || "prev" })}</div><div class="row repbar"><button type="button" class="btn" data-act="close">Seguir editando</button><button type="button" class="btn rvpub grow" data-rv="publicar">Publicar</button></div>`, true); }
+      catch (er) { toast(errMsg(er)); } b.disabled = false; return; }
+    case "publicar": if ($("#modal-root .sheet")) sheet(""); if (!confirm(`¿Publicar la revisión? ${R.c.nombre.split(" ")[0]} la verá y se aplican los cambios a su semana que viene.`)) return; await rvGuardar(true, b); return;
     default: return;
   }
   const y = window.scrollY; rvRender(); window.scrollTo(0, y);
@@ -6015,6 +6018,15 @@ function rvAplicaEj(it, e) {
   if (M.cambio[it.key]) { const lx = (S.lib.ex || []).find(x => tKey(x.nombre) === tKey(M.cambio[it.key])); e.nombre = M.cambio[it.key]; e.video = (lx && lx.video_url) || ""; }
   if (e.series && e.series.length) e.sxr = presSummary(e) || e.sxr;
 }
+async function rvReporte() {
+  const R = RV.m, M = R.mesa;
+  let base = {}; try { base = await autoReport(R.cid, R.fin); } catch (er) { console.warn("autoReport", er); }
+  const foco = [...(base.foco || [])]; R.items.filter(i => M.nc[i.key]).forEach(i => foco.push(`${i.e.nombre} | ${M.nc[i.key]}`));
+  const sube = R.items.filter(i => M.dec[i.key] === "sube" && !M.cambio[i.key]); const logros = [...(base.logros || [])]; if (sube.length) logros.push(`Subes carga en ${rvLista(sube.map(i => rvLw(i.e.nombre)))} | Llegaste al máximo de repeticiones con el esfuerzo pedido`);
+  const rep = { client_id: R.cid, fecha: R.fin, semana: base.semana || (R.rp && R.rp.semana) || "", titular: M.titular || rvTitular(), kpis: base.kpis || {}, logros, mejorar: base.mejorar || [], tener_en_cuenta: base.tener_en_cuenta || [], foco, mensaje: M.mensaje, mostrar_peso: R.rp ? R.rp.mostrar_peso !== false : true, publicado: true, publicado_en: new Date().toISOString(), autor: M.autor === "ia" ? "claude" : "adrian" };
+  try { rep.visual = await repVisual(R.cid, R.fin, ((R.rp && R.rp.visual) || {}).ocultar || []); } catch (er) { console.warn("visual", er); }
+  return rep;
+}
 async function rvGuardar(pub, btn) {
   const R = RV.m, M = R.mesa; const bs = [...document.querySelectorAll(".rvfoot .btn")]; bs.forEach(x => x.disabled = true); const lbl = btn.textContent; btn.textContent = pub ? "Publicando…" : "Guardando…";
   try {
@@ -6034,11 +6046,7 @@ async function rvGuardar(pub, btn) {
         if (M.orden[a.id] || fuera.length || its.some(it => it.nuevo)) { const lt = rvLetras(cont.ejercicios.map(e => e.bloque)); cont.ejercicios.forEach((e, n) => { if (lt[n] != null && lt[n] !== "") e.bloque = lt[n]; }); }
         if (a._nuevo) { const { id: _i, _nuevo, ...row } = a; await q(sb.from("assignments").insert({ ...row, id: uid(), contenido: cont })); } else await q(sb.from("assignments").update({ contenido: cont }).eq("id", a.id)); a.contenido = cont; }
       // 2) informe para el cliente
-      let base = {}; try { base = await autoReport(R.cid, R.fin); } catch (er) { console.warn("autoReport", er); }
-      const foco = [...(base.foco || [])]; R.items.filter(i => M.nc[i.key]).forEach(i => foco.push(`${i.e.nombre} | ${M.nc[i.key]}`));
-      const sube = R.items.filter(i => M.dec[i.key] === "sube" && !M.cambio[i.key]); const logros = [...(base.logros || [])]; if (sube.length) logros.push(`Subes carga en ${rvLista(sube.map(i => rvLw(i.e.nombre)))} | Llegaste al máximo de repeticiones con el esfuerzo pedido`);
-      const rep = { client_id: R.cid, fecha: R.fin, semana: base.semana || (R.rp && R.rp.semana) || "", titular: M.titular || rvTitular(), kpis: base.kpis || {}, logros, mejorar: base.mejorar || [], tener_en_cuenta: base.tener_en_cuenta || [], foco, mensaje: M.mensaje, mostrar_peso: R.rp ? R.rp.mostrar_peso !== false : true, publicado: true, publicado_en: new Date().toISOString(), autor: M.autor === "ia" ? "claude" : "adrian" };
-      try { rep.visual = await repVisual(R.cid, R.fin, ((R.rp && R.rp.visual) || {}).ocultar || []); } catch (er) { console.warn("visual", er); }
+      const rep = await rvReporte();
       if (R.rp) await q(sb.from("reports").update(rep).eq("id", R.rp.id)); else await q(sb.from("reports").insert({ id: `${R.cid}-${R.fin}`, ...rep }));
       toast(`Publicada: ${R.c.nombre.split(" ")[0]} ya la tiene`); RV.m = null; location.hash = "rev"; return;
     }
