@@ -2541,3 +2541,18 @@ button.wkclock{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-c
 .rvpkl{overflow-y:auto;margin-top:10px;max-height:62vh;display:flex;flex-direction:column;gap:4px}
 .rvpk{all:unset;cursor:pointer;display:flex;flex-direction:column;padding:10px 12px;border-radius:10px;background:var(--surface-2)}.rvpk b{font-size:15px}.rvpk small{color:var(--muted);font-size:12.5px}
 .rvpk.nw{background:#eeeafe}.rvpkh{margin:10px 2px 4px;font-size:12.5px;color:var(--muted)}
+.rvsr2{padding:8px;border-top:1px solid var(--line)}.rvsr2:first-child{border-top:0}.rvsr2.ap{background:#f6f6f4}
+.rvsr2h{display:grid;grid-template-columns:18px minmax(0,1fr) 22px;gap:6px;align-items:center}.rvsr2h em{font-style:normal;font-size:12px;font-weight:700;color:var(--muted)}
+.rvsr2h select{background-color:transparent;padding-left:0;font-weight:700}
+.rvsr2b{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.9fr);gap:6px;margin-top:4px}
+.rvsr2b label,.rvopts label,.rvlbl{font-size:11px;font-weight:600;color:var(--muted);display:flex;flex-direction:column;gap:3px;min-width:0}
+.rvstp input{all:unset;width:100%;min-width:0;text-align:center;font-weight:800;font-size:14px;color:var(--ink)}
+.rvstp button{width:24px}
+.rvsr2b>label>input,.rvopts input{border:0;background:var(--surface-2);border-radius:8px;padding:8px;font:inherit;font-size:13.5px;font-weight:600;width:100%;min-width:0;box-sizing:border-box;color:var(--ink)}
+.rvlbl{margin-top:8px}.rvlbl textarea{width:100%;min-height:52px}
+.rvsr2b{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,.95fr);gap:5px}
+.rvsr2b>label>input{padding:7px 6px;font-size:13px;text-align:center}
+.rvsr2b select{padding:7px 15px 7px 6px;font-size:13px;background-position:right 4px center}
+.rvsr2b .rvstp button{width:22px;font-size:16px}.rvsr2b .rvstp input{font-size:13.5px}
+.rvsr2b{grid-template-columns:minmax(0,1.2fr) minmax(0,1.1fr) minmax(0,1.25fr) minmax(0,.9fr)}
+.rvsr2b>label>input{padding:7px 3px;letter-spacing:-.01em}
