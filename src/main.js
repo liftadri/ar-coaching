@@ -1881,7 +1881,7 @@ function presClient(e, ei, prev, draft, wo) {
     const top = (x.tipo === "backoff" && topI >= 0 && x.rel ? ` data-rel="${esc(x.rel)}" data-ei="${ei}"` : "") + (x.kg || (cols.includes("pct") && x.pct && rm) || (x.tipo === "backoff" && x.rel) ? " data-plan" : "");
     const inp = (f, ph, mode = "decimal", extra = "") => `<label><span>${ph}</span><input inputmode="${mode}" data-k="${k}" data-f="${f}" value="${esc(dv[f] ?? "")}" placeholder="${esc(f === "kg" ? kgPh : (f === "reps" && serieDep(x, cols) === "reps") || (f !== "reps" && serieDep(x, cols) === "ef") ? "–" : (x[f] != null && String(x[f]).trim() !== "" ? String(x[f]).replace(/-/g, "–") : "–"))}"${extra} aria-label="${ph} serie ${si + 1}"></label>`;
     return `<div class="pset t-${esc(x.tipo)}${dv.ok ? " done" : ""}" data-rest="${restSecs(x.desc || e.descanso)}"><div class="pl"><span class="n">${si + 1}</span>${x.tipo !== "normal" ? `<span class="ptag">${esc(({ top: "Serie pesada", backoff: "Más ligera", iso: "Isométrico", amrap: "Reps máximas" })[x.tipo] || pTipo(x.tipo))}</span>` : ""}<span class="pt">${esc(presTarget(x, cols, { rm, test: esTestEj(e) }))}</span></div>${(() => { if (esAprox(x) || esTestEj(e) || x.tipo === "amrap") return ""; const dep = serieDep(x, cols); const dp = dobleProg(e, x, prev); if (dep === "kg") { const ck = num(x.kg); return dp && dp.techo && (ck == null || dp.kg > ck) ? recHtml(dp.kg, "techo") : recHtml(ck, ""); } if (x.kg != null && String(x.kg).trim() !== "") return ""; if (cols.includes("pct") && x.pct) return ""; if (x.tipo === "backoff" && x.rel) return ""; if (pg && pg.kg != null) return recHtml(pg.kg, ""); if (dp) return recHtml(dp.kg, dp.techo ? "techo" : ""); const b = base1rm(e, wo); return recHtml(cargaRec(x.reps, x.rir, x.rpe, b), b && b.src); })()}${x.nota ? `<div class="tiny muted pnote">${esc(x.nota)}</div>` : ""}
-      <div class="pin">${inp("kg", "Kg", "decimal", (si === topI ? ` data-top data-ei="${ei}"` : "") + top)}${inp("reps", x.tipo === "iso" ? "Seg." : x.tipo === "cluster" ? "Reps tot." : "Reps", "numeric")}${sinEsfuerzo(x, e) ? "" : inp(eff[0], eff[1], "decimal")}${cols.includes("vel") || cols.includes("vl") ? inp("vel", "m/s", "decimal") : ""}${okBtn(k, dv.ok)}</div>${x.tipo === "drop" ? `<div class="pin pdrop"><span class="pdl">Bajada sin descanso</span><label><span>Kg</span><input inputmode="decimal" data-k="${k}" data-f="dkg" value="${esc(dv.dkg ?? "")}" placeholder="${esc(dropKg(x) != null ? fmt(dropKg(x)) : "kg")}" aria-label="Kg de la bajada, serie ${si + 1}"></label><label><span>Reps</span><input inputmode="numeric" data-k="${k}" data-f="dreps" value="${esc(dv.dreps ?? "")}" placeholder="${esc(x.drop_reps || "máx")}" aria-label="Reps de la bajada, serie ${si + 1}"></label></div>` : ""}</div>`;
+      <div class="pin">${inp("kg", "Kg", "decimal", (si === topI ? ` data-top data-ei="${ei}"` : "") + top)}${inp("reps", x.ud ? udL(x.ud) : x.tipo === "iso" ? "Seg." : x.tipo === "cluster" ? "Reps tot." : "Reps", x.ud ? "decimal" : "numeric")}${sinEsfuerzo(x, e) ? "" : inp(eff[0], eff[1], "decimal")}${cols.includes("vel") || cols.includes("vl") ? inp("vel", "m/s", "decimal") : ""}${okBtn(k, dv.ok)}</div>${x.tipo === "drop" ? `<div class="pin pdrop"><span class="pdl">Bajada sin descanso</span><label><span>Kg</span><input inputmode="decimal" data-k="${k}" data-f="dkg" value="${esc(dv.dkg ?? "")}" placeholder="${esc(dropKg(x) != null ? fmt(dropKg(x)) : "kg")}" aria-label="Kg de la bajada, serie ${si + 1}"></label><label><span>Reps</span><input inputmode="numeric" data-k="${k}" data-f="dreps" value="${esc(dv.dreps ?? "")}" placeholder="${esc(x.drop_reps || "máx")}" aria-label="Reps de la bajada, serie ${si + 1}"></label></div>` : ""}</div>`;
   }).join("");
   const mk = exMarks(e.nombre, wo, prev);
   const nd = ss.filter((_, si) => (draft[`${ei}-${si}`] || {}).ok).length;
@@ -2409,8 +2409,8 @@ const tipoHum = k => ({ top: "Serie pesada", backoff: "Más ligera", iso: "Isom�
 // Resumen legible para el cliente: en castellano, sin siglas, en dos líneas (series / esfuerzo y descanso)
 function presHuman(p) {
   const ss = (p && p.series) || []; if (!ss.length) return "";
-  const g = []; ss.forEach(x => { const r = x.tipo === "cluster" || x.tipo === "aprox" ? "" : String(x.reps || "").trim(); const l = g[g.length - 1]; if (l && l.t === x.tipo && l.r === r) l.n++; else g.push({ t: x.tipo, r, n: 1 }); });
-  const pl = (n, a, b) => n === 1 ? a : b, rp = (r, t) => (r = String(r || "").replace(/(\d)-(\d)/g, "$1–$2")) ? (t === "iso" ? ` de ${r} s` : / m$/.test(r) ? ` de ${r}` : ` de ${r} reps`) : "";
+  const g = []; ss.forEach(x => { const r = x.tipo === "cluster" || x.tipo === "aprox" ? "" : String(x.reps || "").trim() + (x.ud && x.reps ? udS(x.ud) : ""); const l = g[g.length - 1]; if (l && l.t === x.tipo && l.r === r) l.n++; else g.push({ t: x.tipo, r, n: 1 }); });
+  const pl = (n, a, b) => n === 1 ? a : b, rp = (r, t) => (r = String(r || "").replace(/(\d)-(\d)/g, "$1–$2")) ? (t === "iso" ? ` de ${r} s` : / (m|s|min|km|kcal)$/.test(r) ? ` de ${r}` : ` de ${r} reps`) : "";
   const parts = g.map(({ t, r, n }) => t === "aprox" ? `${n} de aproximación` : t === "top" ? `${n} ${pl(n, "serie pesada", "series pesadas")}${rp(r)}` : t === "backoff" ? `${n}${rp(r)} ${pl(n, "más ligera", "más ligeras")}` : t === "drop" ? `${n} drop set` : t === "cluster" ? `${n} ${pl(n, "serie", "series")} en cluster` : `${n} ${pl(n, "serie", "series")}${rp(r, t)}`);
   return parts.length > 1 ? parts.slice(0, -1).join(", ") + " y " + parts[parts.length - 1] : parts[0];
 }
@@ -2439,13 +2439,17 @@ function exMeta(e) {
   const rs = restSecs(e.descanso); const l2 = [ef, rs ? "Descanso " + restLong(rs) : ""].filter(Boolean).join(" · ");
   return [l1, l2].filter(Boolean).join("\n");
 }
+// Unidad de medida de una serie (13/12/2026): reps por defecto; también segundos, minutos, metros, km o kcal. Se guarda en x.ud.
+const UDS = [["", "Reps"], ["s", "Segundos"], ["min", "Minutos"], ["m", "Metros"], ["km", "Km"], ["kcal", "Kcal"]];
+const udS = ud => ud === "s" ? " s" : ud === "min" ? " min" : ud === "m" ? " m" : ud === "km" ? " km" : ud === "kcal" ? " kcal" : "";
+const udL = ud => ud === "s" ? "Seg." : ud === "min" ? "Min" : ud === "m" ? "Metros" : ud === "km" ? "Km" : ud === "kcal" ? "Kcal" : "Reps";
 function presSummary(p) {
   const s0 = (p && p.series) || []; if (!s0.length) return "";
   const na = s0.filter(x => x.tipo === "aprox").length, ss = s0.filter(x => x.tipo !== "aprox"); if (!ss.length) return `${na} aprox.`;
   const pre = na ? `${na} aprox. + ` : "";
   const allSame = ss.every(x => x.tipo === ss[0].tipo && x.reps === ss[0].reps);
-  if (allSame && ss[0].tipo === "normal") return pre + `${ss.length}×${ss[0].reps || "?"}`;
-  const g = []; ss.forEach(x => { const l = g[g.length - 1]; const rr = x.tipo === "cluster" ? (x.cl_n && x.cl_r ? `${x.cl_n}×${x.cl_r}` : "") : x.reps; if (l && l.t === x.tipo && l.r === rr) l.n++; else g.push({ t: x.tipo, r: x.tipo === "cluster" ? (x.cl_n && x.cl_r ? `${x.cl_n}×${x.cl_r}` : "") : x.reps, n: 1 }); });
+  if (allSame && ss[0].tipo === "normal") return pre + `${ss.length}×${ss[0].reps || "?"}${udS(ss[0].ud)}`;
+  const g = []; ss.forEach(x => { const l = g[g.length - 1]; const rr = x.tipo === "cluster" ? (x.cl_n && x.cl_r ? `${x.cl_n}×${x.cl_r}` : "") : x.reps + udS(x.ud); if (l && l.t === x.tipo && l.r === rr) l.n++; else g.push({ t: x.tipo, r: x.tipo === "cluster" ? (x.cl_n && x.cl_r ? `${x.cl_n}×${x.cl_r}` : "") : x.reps + udS(x.ud), n: 1 }); });
   return pre + g.map(z => `${z.n > 1 ? z.n + "×" : ""}${z.t === "normal" ? "" : pTipo(z.t) + " "}${z.r || ""}`.trim()).join(" + ");
 }
 // Texto del objetivo de una serie para el cliente
@@ -2492,7 +2496,7 @@ function presTarget(x, cols, ctx = {}) {
   if (x.tipo === "cluster") p.push(`${x.cl_n || "?"} bloques × ${x.cl_r || "?"} reps${x.cl_p ? ` · ${x.cl_p}″ entre bloques` : ""}`);
   else if (x.tipo === "iso") p.push(`${x.reps || "?"} s`);
   else if (x.tipo === "amrap") p.push(`máximas reps${x.reps ? " (≥ " + x.reps + ")" : ""}`);
-  else if (x.reps && dep !== "reps") p.push(`${x.reps} ${String(x.reps).trim() === "1" ? "rep" : "reps"}`);
+  else if (x.reps && dep !== "reps") p.push(x.ud ? `${x.reps}${udS(x.ud)}` : `${x.reps} ${String(x.reps).trim() === "1" ? "rep" : "reps"}`);
   if (cols.includes("kg") && x.kg && dep !== "kg") p.push(`${num(x.kg) != null ? fmt(num(x.kg), 2) : x.kg} kg`);
   if (x.tipo === "drop") { const d = dropKg(x); p.push(d != null && x.kg ? `sin descanso baja a ${fmt(d)} kg${x.drop_reps ? " y haz " + x.drop_reps + " reps" : " hasta casi el fallo"}` : "sin descanso baja un 30 % la carga y sigue hasta casi el fallo"); }
   if (cols.includes("pct") && x.pct) p.push(`${x.pct} % 1RM${ctx.rm ? ` ≈ ${fmt(Math.round(ctx.rm * x.pct / 100 / 1.25) * 1.25)} kg` : ""}`);
@@ -2520,7 +2524,7 @@ function presRow(x = {}, cols, i) {
 }
 function presPanel(p = {}) {
   const cols = p.cols && p.cols.length ? p.cols : ["kg", "rir"]; const ss = p.series || [];
-  return `<div class="presp" data-pres><div class="pcols"><span class="tiny muted">Qué le indicas:</span>${P_COLS.map(([k, l]) => `<label class="pchk" title="${esc(P_HINT[k] || "")}"><input type="checkbox" data-pc="${k}" ${cols.includes(k) ? "checked" : ""}>${l}</label>`).join("")}</div>
+  return `<div class="presp" data-pres><div class="pcols"><span class="tiny muted">Qué le indicas:</span>${P_COLS.map(([k, l]) => `<label class="pchk" title="${esc(P_HINT[k] || "")}"><input type="checkbox" data-pc="${k}" ${cols.includes(k) ? "checked" : ""}>${l}</label>`).join("")}<label class="pchk pud">Se mide en <select data-pud aria-label="Unidad">${UDS.map(([v, l]) => `<option value="${v}"${((ss.find(x => x.ud) || {}).ud || "") === v ? " selected" : ""}>${l}</option>`).join("")}</select></label></div>
     <div class="prows">${ss.map((x, i) => presRow(x, cols, i)).join("")}</div>
     <div class="ptools"><button type="button" class="btn sm" data-act="p-add">+ Serie</button><span class="tiny muted">Plantillas:</span><button type="button" class="btn ghost sm" data-act="p-tpl" data-t="recto">Series iguales</button><button type="button" class="btn ghost sm" data-act="p-tpl" data-t="topbo">Top set + back-offs</button><button type="button" class="btn ghost sm" data-act="p-tpl" data-t="aprox">Aproximaciones + efectivas</button><button type="button" class="btn ghost sm" data-act="p-tpl" data-t="piram">Pirámide</button><button type="button" class="btn ghost sm" data-act="p-tpl" data-t="cluster">Clusters</button>${ss.length ? `<span class="grow"></span><button type="button" class="btn ghost sm" data-act="p-clear" style="color:var(--bad)">Quitar programación por series</button>` : ""}</div></div>`;
 }
@@ -2528,6 +2532,7 @@ function readPres(row) {
   const pn = row.querySelector("[data-pres]"); if (!pn) return null;
   const cols = [...pn.querySelectorAll("[data-pc]:checked")].map(i => i.dataset.pc);
   const series = [...pn.querySelectorAll("[data-prow]")].map(r => { const o = {}; r.querySelectorAll("[data-p]").forEach(i => { const v = i.value.trim(); if (v !== "") o[i.dataset.p] = v; }); o.tipo = o.tipo || "normal"; if (o.tipo === "amrap") { delete o.rir; delete o.rpe; delete o.rpe_e; } return o; });
+  const ud = (pn.querySelector("[data-pud]") || {}).value || ""; series.forEach(o => { if (ud) o.ud = ud; else delete o.ud; });
   return series.length ? { cols, series } : null;
 }
 function presRerender(pn, mutate) {
@@ -5772,12 +5777,13 @@ const rvKg = (it, dec, j) => { const bs = it.baseSets || []; const b = j != null
 function rvSets(it) {
   const M = RV.m.mesa; if (M.sets[it.key]) return M.sets[it.key];
   const nE = it.nE || {}; const ser = nE.series || []; const cols = nE.cols || it.cols || []; const efK0 = cols.includes("rpe") && !cols.includes("rir") ? "rpe" : "rir";
-  return ser.map(x => { const efK = x.rpe != null && x.rpe !== "" && (x.rir == null || x.rir === "") ? "rpe" : efK0; return { tipo: x.tipo || "normal", dk: 0, kgMan: esAprox(x) && num(x.kg) != null ? num(x.kg) : null, reps: String(x.reps ?? ""), ef: String(x[efK] ?? ""), efK, desc: String(x.desc || nE.descanso || "") }; });
+  return ser.map(x => { const efK = x.rpe != null && x.rpe !== "" && (x.rir == null || x.rir === "") ? "rpe" : efK0; return { tipo: x.tipo || "normal", dk: 0, kgMan: esAprox(x) && num(x.kg) != null ? num(x.kg) : null, reps: String(x.reps ?? ""), ud: x.ud || "", ef: String(x[efK] ?? ""), efK, desc: String(x.desc || nE.descanso || "") }; });
 }
 const rvAp = x => /aprox|calent|warm/i.test(String(x.tipo || ""));
 const rvW = (ss, j) => ss.slice(0, j).filter(x => !rvAp(x)).length;
 // Carga de una serie de la semana siguiente: la escrita a mano o la recomendada para su serie de trabajo
 function rvSetKg(it, ss, j) { const M = RV.m.mesa, x = ss[j]; if (x.kgMan != null && x.kgMan !== "") return num(x.kgMan); if (rvAp(x) || !it.hasKg || M.cambio[it.key]) return null; const k = rvKg(it, M.dec[it.key], rvW(ss, j)); return k == null ? null : Math.max(0, k + x.dk); }
+const rvR = x => String(x.reps || "") + udS(x.ud);
 const rvEfTxt = x => x.ef !== "" && x.ef != null ? (x.efK === "rpe" ? "RPE " : "RIR ") + x.ef : "";
 function rvNextTxt(it) {
   const M = RV.m.mesa; if (!it.nE && !M.cambio[it.key]) return `<span class="rvnx0">Aún sin programar</span>`;
@@ -5785,9 +5791,9 @@ function rvNextTxt(it) {
   const pre = M.cambio[it.key] ? `<b>${esc(M.cambio[it.key])}</b> · ` : ""; const ap = all.length - ss.length; const apT = ap ? ` <span class="rvnx0">+ ${ap} aprox.</span>` : "";
   if (!ss.length) return pre ? pre.slice(0, -3) : `<b>${esc(presSummary(it.nE) || it.nE.sxr || "")}</b>`;
   const f = ss[0], k0 = kg(ix[0]);
-  if (ix.every(j => kg(j) === k0 && all[j].reps === f.reps && all[j].ef === f.ef && all[j].efK === f.efK)) return `${pre}${k0 != null ? `<b>${esc(k0)} kg</b> · ` : ""}${ss.length} × ${esc(f.reps)}${rvEfTxt(f) ? " · " + esc(rvEfTxt(f)) : ""}${apT}`;
-  if (ss.every(x => x.reps === f.reps && x.ef === f.ef) && k0 != null) return `${pre}<b>${ix.map(j => esc(kg(j))).join(" · ")} kg</b> · ${esc(f.reps)}${rvEfTxt(f) ? " · " + esc(rvEfTxt(f)) : ""}${apT}`;
-  return `${pre}<b>${ix.map(j => (kg(j) != null ? esc(kg(j)) + "×" : "") + esc(all[j].reps)).join(" · ")}</b>${apT}`;
+  if (ix.every(j => kg(j) === k0 && all[j].reps === f.reps && all[j].ef === f.ef && all[j].efK === f.efK)) return `${pre}${k0 != null ? `<b>${esc(k0)} kg</b> · ` : ""}${ss.length} × ${esc(rvR(f))}${rvEfTxt(f) ? " · " + esc(rvEfTxt(f)) : ""}${apT}`;
+  if (ss.every(x => x.reps === f.reps && x.ef === f.ef) && k0 != null) return `${pre}<b>${ix.map(j => esc(kg(j))).join(" · ")} kg</b> · ${esc(rvR(f))}${rvEfTxt(f) ? " · " + esc(rvEfTxt(f)) : ""}${apT}`;
+  return `${pre}<b>${ix.map(j => (kg(j) != null ? esc(kg(j)) + "×" : "") + esc(rvR(all[j]))).join(" · ")}</b>${apT}`;
 }
 const rvHecho = it => { if (!it.done.length) return "no lo registró"; const k = [...new Set(it.done.map(x => num(x.kg)))]; return k.length === 1 && k[0] != null ? `${fmt(k[0], 2)} × ${it.done.map(x => x.reps ?? "?").join(" · ")}` : it.done.map(x => `${x.kg != null && x.kg !== "" ? fmt(num(x.kg), 2) + "×" : ""}${x.reps ?? "?"}`).join(" · "); };
 function rvEx(it) {
@@ -5797,22 +5803,24 @@ function rvEx(it) {
   const notas0 = o.notas ?? String(nE.notas || "").split("\n").filter(l => !/^📝 /.test(l)).join("\n"), tempo0 = o.tempo ?? (nE.tempo || ""), dep0 = o.dep ?? ((nE.series || []).find(x => x.dep) || {}).dep ?? "", bloque0 = o.bloque ?? (nE.bloque || "");
   return `<div class="rvx s-${it.st}${op ? " open" : ""}" data-k="${K}">
     <div class="rvxh"><div class="rvxn"><b>${esc(it.e.nombre)}</b><small>Pedido ${esc(presSummary(it.e) || it.e.sxr || "")}${(it.e.series || []).find(x => !esAprox(x) && effTxt(x)) ? " · " + esc(effTxt((it.e.series || []).find(x => !esAprox(x) && effTxt(x)))) : ""}</small></div><span class="rvpill ${pl[1]}">${pl[0]}</span></div>
-    <div class="rvdone">${it.nuevo ? `<span class="z-u"><b>Nuevo</b><i>la semana que viene</i></span>` : it.done.length ? it.cmp.map(z => `<span class="z-${z.st}"><b>${num(z.y.reps) === 0 ? "Sin hacer" : num(z.y.reps) == null && num(z.y.kg) == null ? "✓" : (z.y.kg != null && z.y.kg !== "" ? esc(fmt(num(z.y.kg), 2)) + "×" : "") + esc(z.y.reps ?? "?")}</b>${num(z.y.reps) == null && num(z.y.kg) == null ? `<i>Serie ${esc(z.y.serie || "")}</i>` : ""}${z.y.rir != null && z.y.rir !== "" ? `<i>${num(z.y.reps) === 0 ? "serie " + esc(z.y.serie || "") : "RIR " + esc(z.y.rir)}</i>` : z.y.rpe ? `<i>RPE ${esc(z.y.rpe)}</i>` : ""}</span>`).join("") : `<span class="z-n"><b>No lo registró</b></span>`}</div>
+    <div class="rvdone">${it.nuevo ? `<span class="z-u"><b>Nuevo</b><i>la semana que viene</i></span>` : it.done.length ? it.cmp.map(z => `<span class="z-${z.st}"><b>${num(z.y.reps) === 0 ? "Sin hacer" : num(z.y.reps) == null && num(z.y.kg) == null ? "✓" : (z.y.kg != null && z.y.kg !== "" ? esc(fmt(num(z.y.kg), 2)) + "×" : "") + esc(z.y.reps ?? "?") + esc(udS(z.x && z.x.ud))}</b>${num(z.y.reps) == null && num(z.y.kg) == null ? `<i>Serie ${esc(z.y.serie || "")}</i>` : ""}${z.y.rir != null && z.y.rir !== "" ? `<i>${num(z.y.reps) === 0 ? "serie " + esc(z.y.serie || "") : "RIR " + esc(z.y.rir)}</i>` : z.y.rpe ? `<i>RPE ${esc(z.y.rpe)}</i>` : ""}</span>`).join("") : `<span class="z-n"><b>No lo registró</b></span>`}</div>
     ${it.hasKg && it.nE && !M.cambio[it.key] && !M.quitar[it.key] ? `<div class="rvdec">${["baja", "igual", "sube"].map(d => `<button data-rv="dec" data-k="${K}" data-d="${d}" class="${dec === d ? "on d-" + d : ""}">${d === "baja" ? (it.asist ? "Más ayuda" : "Bajar") : d === "igual" ? "Mantener" : (it.asist ? "Menos ayuda" : "Subir")}</button>`).join("")}</div>` : ""}
     <div class="rvnx k-${it.hasKg ? dec : "igual"}"><span>Próxima</span>${rvNextTxt(it)}</div>
     ${M.yo[it.key] ? `<div class="rvnota yo"><i>Solo tú</i>${esc(M.yo[it.key])}</div>` : ""}${M.nc[it.key] ? `<div class="rvnota cl"><i>Cliente</i>${esc(M.nc[it.key])}</div>` : ""}
+    ${it.nE && ((M.opt[it.key] || {}).grabar ?? it.nE.grabar) ? `<div class="rvnota cam"><i>📹 Vídeo</i>Le pides grabar una serie</div>` : ""}
     ${M.quitar[it.key] ? `<div class="rvnota yo"><i>Quitado</i>No estará la semana que viene <button class="lnkb" data-rv="quitar" data-k="${K}">Deshacer</button></div>` : ""}
     <div class="rvbtns"><button class="rvedit${op ? " on" : ""}" data-rv="open" data-k="${K}">Editar</button>${it.nE || it.nuevo ? `<button class="rvedit" data-rv="pick-open" data-modo="sus" data-k="${K}">Sustituir</button>${M.quitar[it.key] ? "" : `<button class="rvedit" data-rv="quitar" data-k="${K}">Quitar</button>`}` : ""}</div>
     ${op ? `<div class="rvdet">
       ${it.nE ? `<div class="rvsets">${ss.map((x, j) => { const kv = rvSetKg(it, ss, j); return `<div class="rvsr2${rvAp(x) ? " ap" : ""}">
           <div class="rvsr2h"><em>${j + 1}</em>${rvSel(P_TIPOS.map(t => t[0]), x.tipo, `data-rvc="tipo" data-k="${K}" data-j="${j}" aria-label="Tipo de serie"`, v => (P_TIPOS.find(t => t[0] === v) || [v, v])[1])}<button class="rvx0" data-rv="rm" data-k="${K}" data-j="${j}" aria-label="Quitar serie">×</button></div>
           <div class="rvsr2b"><label>Kg<div class="rvstp"><button data-rv="dk" data-k="${K}" data-j="${j}" data-s="-1" aria-label="Menos carga">−</button><input inputmode="decimal" data-rvc="kg" data-k="${K}" data-j="${j}" value="${kv != null ? esc(fmt(kv, 2)) : ""}" placeholder="—"><button data-rv="dk" data-k="${K}" data-j="${j}" data-s="1" aria-label="Más carga">+</button></div></label>
-            <label>Reps<input list="rvreps" data-rvc="reps" data-k="${K}" data-j="${j}" value="${esc(x.reps)}" placeholder="8–10"></label>
+            <label>${udL(x.ud)}<input list="rvreps" data-rvc="reps" data-k="${K}" data-j="${j}" value="${esc(x.reps)}" placeholder="8–10"></label>
             <label>Esfuerzo${rvSel(EFS, rvEfTxt(x).replace(".", ",") || "—", `data-rvc="ef" data-k="${K}" data-j="${j}"`)}</label>
             <label>Descanso${rvSel(DESC, x.desc, `data-rvc="sdesc" data-k="${K}" data-j="${j}"`, v => v || "—")}</label></div></div>`; }).join("")}
           <button class="rvadd" data-rv="add" data-k="${K}">+ Serie</button></div>
       <div class="rvopts"><label>Tempo<input data-rvc="tempo" data-k="${K}" value="${esc(tempo0)}" placeholder="Libre o 3-1-1"></label><label>Superserie<input data-rvc="bloque" data-k="${K}" value="${esc(bloque0)}" placeholder="A1, A2…"></label>
-        <label>Variable dependiente${rvSel(["Carga", "Reps", "Esfuerzo"], dep0 === "reps" ? "Reps" : dep0 === "ef" ? "Esfuerzo" : "Carga", `data-rvc="dep" data-k="${K}"`)}</label><label>Ejercicio<button class="rvchg" data-rv="pick-open" data-modo="sus" data-k="${K}">Sustituir</button></label></div>
+        <label>Variable dependiente${rvSel(["Carga", "Reps", "Esfuerzo"], dep0 === "reps" ? "Reps" : dep0 === "ef" ? "Esfuerzo" : "Carga", `data-rvc="dep" data-k="${K}"`)}</label><label>Se mide en${rvSel(UDS.map(u => u[0]), (ss.find(x => x.ud) || {}).ud || "", `data-rvc="ud" data-k="${K}"`, v => (UDS.find(u => u[0] === v) || ["", v])[1])}</label></div>
+      <button class="rvcam${(o.grabar ?? nE.grabar) ? " on" : ""}" data-rv="grabar" data-k="${K}"><span>📹</span><span><b>Pedir vídeo de una serie</b><small>${(o.grabar ?? nE.grabar) ? "Le saldrá la cámara en este ejercicio" : "Desactivado"}</small></span><i></i></button>
       <label class="rvlbl">Notas técnicas<textarea rows="2" data-rvc="notas" data-k="${K}" placeholder="Cómo hacerlo, puntos clave…">${esc(notas0)}</textarea></label>` : `<p class="rvnx0" style="margin:8px 0">La semana siguiente aún no tiene este ejercicio programado.</p>`}
       <div class="rvnr"><div class="rvseg"><button class="${(o.para || "cl") === "cl" ? "on" : ""}" data-rv="para" data-k="${K}" data-v="cl">Cliente</button><button class="${o.para === "yo" ? "on" : ""}" data-rv="para" data-k="${K}" data-v="yo">Solo tú</button></div>
         ${rvSel(["Nota rápida", ...RV_NOTAS], "Nota rápida", `data-rvc="qn" data-k="${K}"`)}</div>
@@ -5862,7 +5870,7 @@ function rvRender() {
 const rvLw = s => String(s || "").toLowerCase();
 const rvLista = a => a.length > 1 ? a.slice(0, -1).join(", ") + " y " + a[a.length - 1] : a[0] || "";
 function rvCambios() {
-  const M = RV.m.mesa; return RV.m.items.filter(it => it.nE && (it.nuevo || M.quitar[it.key] || M.dec[it.key] !== "igual" || M.dec[it.key] !== it.sug || M.sets[it.key] || M.opt[it.key] && (M.opt[it.key].desc != null || M.opt[it.key].tempo != null || M.opt[it.key].dep != null) || M.nc[it.key] || M.cambio[it.key]));
+  const M = RV.m.mesa; return RV.m.items.filter(it => it.nE && (it.nuevo || M.quitar[it.key] || M.dec[it.key] !== "igual" || M.dec[it.key] !== it.sug || M.sets[it.key] || M.opt[it.key] && (M.opt[it.key].grabar != null || M.opt[it.key].notas != null || M.opt[it.key].bloque != null || M.opt[it.key].desc != null || M.opt[it.key].tempo != null || M.opt[it.key].dep != null) || M.nc[it.key] || M.cambio[it.key]));
 }
 function rvTitular() { const R = RV.m, kp = R.kp; const sube = R.items.filter(i => R.mesa.dec[i.key] === "sube").length;
   return kp.total && kp.hechos === kp.total ? (sube ? "Semana completa y subiendo cargas" : "Semana completa, buen trabajo") : kp.total ? `Semana con ${kp.hechos} de ${kp.total} entrenos` : "Tu semana"; }
@@ -5932,6 +5940,7 @@ document.addEventListener("click", async e => {
     case "rm": { const ss = rvEditSets(it); if (ss.length > 1) ss.splice(+d.j, 1); R.dirty = true; break; }
     case "add": { const ss = rvEditSets(it); ss.push({ ...(ss[ss.length - 1] || { tipo: "normal", dk: 0, kgMan: null, reps: "8–10", ef: "2", efK: "rir", desc: "2'" }) }); R.dirty = true; break; }
     case "para": M.opt[d.k] = { ...(M.opt[d.k] || {}), para: d.v }; break;
+    case "grabar": { const o = M.opt[d.k] || {}; M.opt[d.k] = { ...o, grabar: !(o.grabar ?? (it.nE && it.nE.grabar)) }; R.dirty = true; break; }
     case "cambio": { const n = prompt("¿Por qué ejercicio lo cambias? Déjalo vacío para quitar el cambio.", M.cambio[d.k] || ""); if (n === null) return; if (n.trim()) M.cambio[d.k] = n.trim(); else delete M.cambio[d.k]; R.dirty = true; break; }
     case "hab": M.hab[d.h] = d.v; R.dirty = true; break;
     case "rehacer": if (d.w === "msg") M.msgMan = false; else M.anaMan = false; break;
@@ -5947,6 +5956,7 @@ document.addEventListener("change", e => {
     if (d.rvc === "reps") x.reps = t.value.trim().replace(/-/g, "–"); else if (d.rvc === "tipo") x.tipo = t.value; else if (d.rvc === "sdesc") x.desc = t.value;
     else if (d.rvc === "kg") { const v = num(t.value); x.kgMan = t.value.trim() === "" ? null : v; if (t.value.trim() === "") x.dk = 0; }
     else { const m = t.value.match(/^(RIR|RPE)\s+(.+)$/); if (m) { x.efK = m[1].toLowerCase(); x.ef = m[2].replace(",", "."); } else x.ef = ""; } }
+  else if (d.rvc === "ud") { rvEditSets(it).forEach(x => x.ud = t.value); }
   else if (["notas", "bloque"].includes(d.rvc)) M.opt[d.k] = { ...(M.opt[d.k] || {}), [d.rvc]: t.value };
   else if (d.rvc === "tempo") M.opt[d.k] = { ...(M.opt[d.k] || {}), tempo: t.value.trim() };
   else if (["desc", "tempo", "dep"].includes(d.rvc)) M.opt[d.k] = { ...(M.opt[d.k] || {}), [d.rvc]: d.rvc === "dep" ? ({ Carga: "kg", Reps: "reps", Esfuerzo: "ef" })[t.value] : t.value === "Libre" ? "" : t.value };
@@ -5965,10 +5975,11 @@ function rvAplicaEj(it, e) {
   const tocaKg = it.hasKg && k != null && !M.cambio[it.key] && (dec !== "igual" || dec !== it.sug || M.sets[it.key]);
   if (M.sets[it.key] || tocaKg) {
     const ss = rvSets(it); const orig = e.series || []; const mold = orig.filter(x => !esAprox(x)).pop() || { tipo: "normal" };
-    e.series = ss.map((x, j) => { const y = { ...(orig[j] || mold) }; y.tipo = x.tipo; y.reps = x.reps; delete y.rir; delete y.rpe; if (x.ef !== "" && x.ef != null) y[x.efK] = x.ef; if (x.desc) y.desc = x.desc;
+    e.series = ss.map((x, j) => { const y = { ...(orig[j] || mold) }; y.tipo = x.tipo; y.reps = x.reps; if (x.ud) y.ud = x.ud; else delete y.ud; delete y.rir; delete y.rpe; if (x.ef !== "" && x.ef != null) y[x.efK] = x.ef; if (x.desc) y.desc = x.desc;
       const kv = rvSetKg(it, ss, j); if (kv != null && (tocaKg || x.kgMan != null)) y.kg = String(Math.round(kv * 100) / 100); else if (x.kgMan == null && M.sets[it.key] && rvAp(x)) delete y.kg; return y; });
     const efs = [...new Set(ss.filter(x => x.ef !== "").map(x => x.efK))]; e.cols = [...new Set([...(e.cols || []).filter(c => !["rir", "rpe"].includes(c) || efs.includes(c)), ...efs, ...(e.series.some(x => x.kg) ? ["kg"] : [])])];
   }
+  if (o.grabar != null) e.grabar = !!o.grabar;
   if (o.notas != null) e.notas = o.notas; if (o.bloque != null) e.bloque = o.bloque.trim();
   if (o.desc != null) { e.descanso = o.desc; (e.series || []).forEach(x => { if (!esAprox(x)) x.desc = o.desc; }); }
   if (o.tempo != null) e.tempo = o.tempo;
