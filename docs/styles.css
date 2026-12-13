@@ -2534,3 +2534,10 @@ button.wkclock{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-c
 .rvprog{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:10px;background:#fbf2d3;color:#6b5a1a;font-size:13.5px;font-weight:600}
 .rvprog span{flex:1}.rvprog .btn{flex:none}.rvprog.ok{background:#dff2e8;color:#16603f}
 .rvx.s-hecho{border-left-color:#1d7f55}
+.rvbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.rvbtns .rvedit{margin-top:0}
+.rvaddex{all:unset;cursor:pointer;display:block;box-sizing:border-box;width:100%;text-align:center;padding:12px;border:1.5px dashed var(--line-2,#c9ccc7);border-radius:10px;font-weight:700;font-size:14px;color:var(--ink);background:var(--surface);margin:4px 0 10px}
+.rvdone .z-u{background:#eeeafe;color:#4b33b5}.rvpill.u{background:#eeeafe;color:#7a5af5}.rvx.s-nuevo{border-left-color:#7a5af5}
+.rvpks{max-height:88vh;display:flex;flex-direction:column}
+.rvpkl{overflow-y:auto;margin-top:10px;max-height:62vh;display:flex;flex-direction:column;gap:4px}
+.rvpk{all:unset;cursor:pointer;display:flex;flex-direction:column;padding:10px 12px;border-radius:10px;background:var(--surface-2)}.rvpk b{font-size:15px}.rvpk small{color:var(--muted);font-size:12.5px}
+.rvpk.nw{background:#eeeafe}.rvpkh{margin:10px 2px 4px;font-size:12.5px;color:var(--muted)}
