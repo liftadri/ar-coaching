@@ -2588,3 +2588,18 @@ button.wkclock{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-c
 .rvnt{font-variant-numeric:tabular-nums}
 .rvfoot .rvver{padding-left:14px;padding-right:14px}
 .repbar .rvpub{background:#1c1f22;color:#fff;border-color:#1c1f22}
+.rvinf{background:var(--surface);border:1px solid #e1e2de;border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 1px 0 rgba(28,31,34,.04),0 10px 24px -16px rgba(28,31,34,.35)}
+.rvinf.off{opacity:.65}.rvinf.priv{background:var(--surface-2)}
+.rvinfh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.rvinfh b{font-size:15px}.rvinfh small{color:var(--muted)}
+.rvinf.off .rvinfh{margin-bottom:0}
+.rvsws{display:flex;flex-wrap:wrap;gap:6px}
+.rvsw{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;border-radius:999px;background:var(--surface-2);font-size:13px;font-weight:600;color:var(--muted)}
+.rvsw i{width:30px;height:18px;border-radius:999px;background:#c9ccc7;position:relative;flex:none}.rvsw i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+.rvsw.on{background:#e7f6ee;color:#16603f}.rvsw.on i{background:#1d7f55}.rvsw.on i::after{left:14px}
+.rvli{display:flex;gap:6px;align-items:stretch;margin-bottom:6px}.rvlit{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.rvlit input{border:0;background:var(--surface-2);border-radius:8px;padding:8px 10px;font:inherit;font-size:14px;width:100%;box-sizing:border-box}.rvlit input:first-child{font-weight:700}.rvlit input+input{font-size:13px;color:var(--muted)}
+.rvlib{display:flex;flex-direction:column;gap:4px}.rvlib button{all:unset;cursor:pointer;width:32px;flex:1;display:grid;place-items:center;border-radius:8px;background:var(--surface-2);color:var(--muted);font-weight:800}
+.rvadd2{all:unset;cursor:pointer;display:block;box-sizing:border-box;width:100%;text-align:center;padding:8px;border:1.5px dashed var(--line-2,#c9ccc7);border-radius:8px;font-weight:700;font-size:13px;color:var(--muted)}
+.rvinf textarea,.rvinf input[type=url]{width:100%;box-sizing:border-box}
+.rvverb{margin:4px 0 12px;background:#1c1f22;color:#fff;border-color:#1c1f22}
+.rvsw span{white-space:nowrap}.rvinfh b{min-width:0}
