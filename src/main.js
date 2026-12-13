@@ -6031,6 +6031,7 @@ async function rvGuardar(pub, btn) {
         const fuera = its.filter(it => M.quitar[it.key]).map(it => cont.ejercicios[it.nx.ei]);
         its.filter(it => !M.quitar[it.key]).forEach(it => rvAplicaEj(it, cont.ejercicios[it.nx.ei])); cont.ejercicios = cont.ejercicios.filter(e => !fuera.includes(e));
         if (M.orden[a.id]) { const ord = M.orden[a.id].map(t => tok.get(t)).filter(e => e && cont.ejercicios.includes(e)); cont.ejercicios = [...ord, ...cont.ejercicios.filter(e => !ord.includes(e))]; }
+        if (M.orden[a.id] || fuera.length || its.some(it => it.nuevo)) { const lt = rvLetras(cont.ejercicios.map(e => e.bloque)); cont.ejercicios.forEach((e, n) => { if (lt[n] != null && lt[n] !== "") e.bloque = lt[n]; }); }
         if (a._nuevo) { const { id: _i, _nuevo, ...row } = a; await q(sb.from("assignments").insert({ ...row, id: uid(), contenido: cont })); } else await q(sb.from("assignments").update({ contenido: cont }).eq("id", a.id)); a.contenido = cont; }
       // 2) informe para el cliente
       let base = {}; try { base = await autoReport(R.cid, R.fin); } catch (er) { console.warn("autoReport", er); }
@@ -6078,6 +6079,7 @@ function rvProxima() {
     const exs = ((a.contenido || {}).ejercicios || []).map((e, ei) => ({ e, ei, it: R.items.find(i => !i.nuevo && i.nx && i.nx.aid === a.id && i.nx.ei === ei) }));
     R.items.filter(i => i.nuevo && i.nx && i.nx.aid === a.id).forEach(it => exs.push({ e: it.nE, ei: -1, it }));
     const ordT = rvOrden(a.id, exs.map(z => z.it ? z.it.key : 'ei:' + z.ei)); exs.sort((p1, p2) => ordT.indexOf(p1.it ? p1.it.key : 'ei:' + p1.ei) - ordT.indexOf(p2.it ? p2.it.key : 'ei:' + p2.ei));
+    { const vivos = exs.filter(z => !(z.it && M.quitar[z.it.key])); const lt = rvLetras(vivos.map(z => (z.it && (M.opt[z.it.key] || {}).bloque != null) ? M.opt[z.it.key].bloque : z.e.bloque)); vivos.forEach((z, n) => z.bl = lt[n]); }
     const filas = exs.map(({ e, ei, it }) => {
       const id = a.id + ":" + (it ? it.key : ei); const q2 = it && M.quitar[it.key]; const dec = it && M.dec[it.key];
       const tag = !it ? "" : it.nuevo ? `<i class="pt n">Nuevo</i>` : q2 ? `<i class="pt q">Quitado</i>` : M.cambio[it.key] ? `<i class="pt c">Cambiado</i>` : it.hasKg && dec === "sube" ? `<i class="pt s">${it.asist ? "Menos ayuda" : "Sube"}</i>` : it.hasKg && dec === "baja" ? `<i class="pt b">${it.asist ? "Más ayuda" : "Baja"}</i>` : (M.sets[it.key] || (M.opt[it.key] && Object.keys(M.opt[it.key]).some(k => k !== "para"))) ? `<i class="pt c">Editado</i>` : "";
@@ -6088,7 +6090,7 @@ function rvProxima() {
       const det = abierto ? `<div class="pxs">${ss.map((x, j) => { const kv = it ? rvSetKg(it, ss, j) : num(x.kg); const y = it ? (() => { const z = { ...((it.nE.series || [])[j] || {}), tipo: x.tipo, reps: x.reps, ud: x.ud }; delete z.rir; delete z.rpe; if (x.ef !== "") z[x.efK] = x.ef; return z; })() : x; return `<div class="pxr${esAprox(x) || rvAp(x) ? " ap" : ""}"><em>${j + 1}</em><span>${esc([x.tipo && x.tipo !== "normal" ? pTipo(x.tipo) : "", notaSerie(y, [...((it ? it.nE : e).cols || []), ...(kv != null ? ["kg"] : [])], kv != null ? kv : undefined), x.desc ? "descanso " + notaDesc(x.desc) : ""].filter(Boolean).join(" · "))}</span></div>`; }).join("")}
         ${(it && M.nc[it.key]) ? `<div class="rvnota cl"><i>Cliente</i>${esc(M.nc[it.key])}</div>` : ""}${(it && ((M.opt[it.key] || {}).grabar ?? (it.nE || {}).grabar)) || (!it && e.grabar) ? `<div class="rvnota cam"><i>📹 Vídeo</i>Graba una serie</div>` : ""}
         ${it ? `<button class="lnkb" data-rv="prox-ir" data-k="${esc(it.key)}">Editar este ejercicio</button>` : ""}</div>` : "";
-      const tk2 = it ? it.key : "ei:" + ei; return `<div class="pxe${q2 ? " out" : ""}"><span class="rvmv v"><button data-rv="mv" data-a="${esc(a.id)}" data-t="${esc(tk2)}" data-s="-1" aria-label="Subir">↑</button><button data-rv="mv" data-a="${esc(a.id)}" data-t="${esc(tk2)}" data-s="1" aria-label="Bajar">↓</button></span><button class="pxh" data-rv="prox-ex" data-id="${esc(id)}" aria-expanded="${abierto}"><span class="pxn">${e.bloque ? `<em>${esc(e.bloque)}</em>` : ""}<b>${esc(nombre)}</b>${tag}</span><span class="pxsum">${resumen}</span></button>${det}</div>`;
+      const tk2 = it ? it.key : "ei:" + ei; return `<div class="pxe${q2 ? " out" : ""}"><span class="rvmv v"><button data-rv="mv" data-a="${esc(a.id)}" data-t="${esc(tk2)}" data-s="-1" aria-label="Subir">↑</button><button data-rv="mv" data-a="${esc(a.id)}" data-t="${esc(tk2)}" data-s="1" aria-label="Bajar">↓</button></span><button class="pxh" data-rv="prox-ex" data-id="${esc(id)}" aria-expanded="${abierto}"><span class="pxn">${(exs.find(z => z.e === e) || {}).bl ? `<em>${esc(exs.find(z => z.e === e).bl)}</em>` : ""}<b>${esc(nombre)}</b>${tag}</span><span class="pxsum">${resumen}</span></button>${det}</div>`;
     }).join("");
     return `<section class="pxd"><div class="pxdh"><b>${esc(a.titulo || "Entreno")}</b><span>${esc(cap(fdate(a.fecha, { weekday: "long", day: "numeric", month: "short" })))}${a._nuevo ? " · se crea al publicar" : ""}</span></div>${filas || `<p class="rvnx0">Sin ejercicios</p>`}</section>`;
   }).join("");
@@ -6111,4 +6113,14 @@ function rvNota(it) {
   const kgs = ss.map((x, j) => rvSetKg(it, ss, j));
   const e2 = { ...it.nE, cols: [...new Set([...(it.nE.cols || []), ...(kgs.some(v => v != null) ? ["kg"] : [])])], tempo: o.tempo ?? it.nE.tempo };
   return notaEj(e2, sr, kgs);
+}
+
+// Al reordenar, las letras de bloque (A1, A2, B…) se renumeran por posición y las superseries siguen juntas (13/12/2026)
+function rvLetras(bls) {
+  const re = /^([A-Za-z])(\d*)$/; const out = []; let letra = 64, prev = null, n = 0, grupo = [];
+  const cierra = () => { if (grupo.length === 1 && !grupo[0].d) out[grupo[0].i] = String.fromCharCode(letra); grupo = []; };
+  bls.forEach((b, i) => { const m = String(b || "").trim().match(re); if (!m) { cierra(); prev = null; out[i] = b; return; }
+    const k = m[1].toUpperCase(); if (prev === k) { n++; } else { cierra(); letra++; n = 1; prev = k; }
+    out[i] = String.fromCharCode(letra) + n; grupo.push({ i, d: !!m[2] }); });
+  cierra(); return out;
 }
