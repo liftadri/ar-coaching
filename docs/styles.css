@@ -2569,3 +2569,14 @@ button.wkclock{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-c
 .rvcam.on{background:#e7f6ee}.rvcam.on i{background:#1d7f55}.rvcam.on i::after{left:18px}
 .rvnota.cam{background:#e7f6ee;color:#16603f}.rvnota.cam i{background:#c6ead6;color:#16603f}
 .pud select{border:0;background:transparent;font:inherit;font-weight:700;color:inherit;padding:0 2px}
+.rvtabs button{font-size:12.5px}
+.pxtop{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 2px 10px;font-size:13px;color:var(--muted);font-weight:600}
+.pxd{background:var(--surface);border:1px solid #e1e2de;border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 1px 0 rgba(28,31,34,.04),0 10px 24px -16px rgba(28,31,34,.35)}
+.pxdh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:4px}.pxdh b{font-size:16px}.pxdh span{font-size:12.5px;color:var(--muted);text-align:right}
+.pxe{border-bottom:1px solid var(--line)}.pxe:last-child{border-bottom:0}.pxe.out{opacity:.5}.pxe.out .pxn b{text-decoration:line-through}
+.pxh{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px;width:100%;box-sizing:border-box;padding:9px 2px}
+.pxn{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pxn b{font-size:14.5px}.pxn em{font-style:normal;font-size:11px;font-weight:800;background:#1c1f22;color:#fff;border-radius:5px;padding:1px 5px}
+.pxsum{font-size:13px;color:var(--muted)}.pxsum b{color:var(--ink)}
+.pt{font-style:normal;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px}.pt.s{background:#dff2e8;color:#1d7f55}.pt.b{background:#f9e0de;color:#c0312b}.pt.n{background:#eeeafe;color:#7a5af5}.pt.c{background:#e7eef9;color:#2a6fdb}.pt.q{background:var(--surface-2);color:var(--muted)}
+.pxs{padding:0 2px 10px}.pxr{display:flex;gap:8px;font-size:13px;padding:4px 0}.pxr em{font-style:normal;font-weight:700;color:var(--muted);width:16px}.pxr.ap{color:var(--muted)}
+.pxs .lnkb{margin-top:6px}
