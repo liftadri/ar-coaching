@@ -5700,10 +5700,10 @@ function rvCmp(series, done) {
   const w = (series || []).filter(x => !esAprox(x));
   return done.map((y, j) => { const x = w[j] || w[w.length - 1] || {}; const rr = String(x.reps ?? "").match(/(\d+)\s*[-–]\s*(\d+)/); const lo = rr ? +rr[1] : num(x.reps), hi = rr ? +rr[2] : num(x.reps);
     const obj = num(String(x.rir ?? "").replace(/[^\d.,]/g, "")); const r = num(y.reps);
-    const st = hi == null || r == null ? "o" : r >= hi && (obj == null || num(y.rir) == null || num(y.rir) >= obj) ? "t" : r < lo ? "b" : "o"; return { y, x, st }; });
+    const st = r === 0 ? "n" : hi == null || r == null ? "o" : r >= hi && (obj == null || num(y.rir) == null || num(y.rir) >= obj) ? "t" : r < lo ? "b" : "o"; return { y, x, st }; });
 }
 function rvStatus(series, done) {
-  if (!done.length) return "no"; if (done.every(y => num(y.reps) == null && num(y.kg) == null)) return "hecho"; const c = rvCmp(series, done); if (c.every(z => z.st === "t")) return "techo"; if (c.some(z => z.st === "b")) return "bajo"; return "ok";
+  const n0 = done.length; done = done.filter(y => num(y.reps) !== 0); if (!done.length) return "no"; const falta = done.length < n0; if (done.every(y => num(y.reps) == null && num(y.kg) == null)) return "hecho"; const c = rvCmp(series, done); if (c.every(z => z.st === "t")) return falta ? "ok" : "techo"; if (c.some(z => z.st === "b")) return "bajo"; return "ok";
 }
 const RV_PILL = { nuevo: ["Nuevo", "u"], hecho: ["Hecho", "t"], techo: ["Techo", "t"], bajo: ["Por debajo", "b"], no: ["No hecho", "n"], ok: ["En rango", "o"] };
 const RV_HAB = [["sueno", "Sueño", ["Va bien", "Acostarse antes", "Rutina sin pantallas", "Siesta corta"]], ["pasos", "Pasos", ["Va bien", "Subir los pasos", "Paseos cortos"]], ["estres", "Estrés", ["Va bien", "Respiración 5 min", "Descanso activo"]], ["agua", "Hidratación", ["No decir nada", "Recordar beber agua"]], ["dias", "Días de entreno", ["Igual", "Cambian esta semana"]]];
@@ -5733,6 +5733,7 @@ async function viewRevCli(cid) {
     ((a.contenido || {}).ejercicios || []).forEach((e, ei) => {
       const tk = tKey(e.nombre); occ[tk] = (occ[tk] || 0) + 1; const key = `${dow(a.fecha)}|${tk}|${occ[tk]}`;
       const done = ses.flatMap(w => (w.sets || []).filter(x => tKey(x.ejercicio) === tk && !esAprox(x)));
+      const asist = /asistid/.test(tk);
       const cols = e.cols || []; const hasKg = cols.includes("kg") || (e.series || []).some(x => num(x.kg) != null) || done.some(x => num(x.kg) > 0);
       let nx = null; const cand = [...nas.filter(n => n.fecha === addDays(a.fecha, 7)), ...nas.filter(n => n.fecha !== addDays(a.fecha, 7))];
       for (const n of cand) { const ix = ((n.contenido || {}).ejercicios || []).findIndex((y, j) => tKey(y.nombre) === tk && !usados.has(n.id + ":" + j)); if (ix >= 0) { nx = { aid: n.id, ei: ix }; usados.add(n.id + ":" + ix); break; } }
@@ -5742,7 +5743,7 @@ async function viewRevCli(cid) {
       const st = esTestEj(e) ? "ok" : rvStatus(e.series, done); const cmp = rvCmp(e.series, done);
       const nW = nE ? (nE.series || []).filter(x => !esAprox(x)) : []; const wR = (e.series || []).filter(x => !esAprox(x));
       const baseSets = nW.map((x, j) => { const dk = done[j] ? num(done[j].kg) : null; const pk = wR[j] ? num(wR[j].kg) : null; return dk != null && dk > 0 ? dk : pk != null ? pk : num(x.kg) != null ? num(x.kg) : base; });
-      items.push({ key, a, e, ei, done, cmp, baseSets, cols, hasKg: hasKg && base != null && !esTestEj(e), base, inc: base != null ? saltoKg(e.nombre, base) : 2.5, st, sug: st === "techo" && hasKg && base != null && !esTestEj(e) ? "sube" : "igual", nx, nE, test: esTestEj(e) });
+      items.push({ key, a, e, ei, done, cmp, baseSets, asist, cols, hasKg: hasKg && base != null && !esTestEj(e), base, inc: base != null ? saltoKg(e.nombre, base) : 2.5, st, sug: st === "techo" && hasKg && base != null && !esTestEj(e) ? "sube" : "igual", nx, nE, test: esTestEj(e) });
     });
   });
   items.forEach(it => { if (!mesa.dec[it.key]) mesa.dec[it.key] = it.sug; });
@@ -5766,7 +5767,7 @@ async function viewRevCli(cid) {
   rvRender();
 }
 const rvSel = (o, v, attrs, lab) => { const ops = [...new Set([String(v ?? ""), ...o])].filter(x => x !== ""); return `<select ${attrs}>${ops.map(x => `<option value="${esc(x)}"${x === String(v ?? "") ? " selected" : ""}>${esc(lab ? lab(x) : x)}</option>`).join("")}</select>`; };
-const rvKg = (it, dec, j) => { const bs = it.baseSets || []; const b = j != null && bs.length ? (bs[Math.min(j, bs.length - 1)] ?? it.base) : it.base; if (b == null) return null; const inc = saltoKg(it.e.nombre, b); return dec === "sube" ? b + inc : dec === "baja" ? Math.max(0, b - inc) : b; };
+const rvKg = (it, dec, j) => { const bs = it.baseSets || []; const b = j != null && bs.length ? (bs[Math.min(j, bs.length - 1)] ?? it.base) : it.base; if (b == null) return null; const inc = saltoKg(it.e.nombre, b) * (it.asist ? -1 : 1); return dec === "sube" ? Math.max(0, b + inc) : dec === "baja" ? Math.max(0, b - inc) : b; };
 // Series de la semana siguiente para un ejercicio: las guardadas en el borrador o las programadas con la carga que toca
 function rvSets(it) {
   const M = RV.m.mesa; if (M.sets[it.key]) return M.sets[it.key];
@@ -5775,7 +5776,7 @@ function rvSets(it) {
   return ser.map(x => ({ dk: 0, reps: String(x.reps ?? ""), ef: String(x[efK] ?? x.rir ?? x.rpe ?? ""), efK }));
 }
 function rvNextTxt(it) {
-  const M = RV.m.mesa; if (M.cambio[it.key]) return `<b>${esc(M.cambio[it.key])}</b>`; if (!it.nE) return `<span class="rvnx0">Aún sin programar</span>`;
+  const M = RV.m.mesa; if (M.cambio[it.key]) { const ss0 = it.nE ? rvSets(it) : []; const f0 = ss0[0]; return `<b>${esc(M.cambio[it.key])}</b>${f0 ? ` · ${ss0.length} × ${esc(f0.reps)}${f0.ef ? " · " + (f0.efK === "rpe" ? "RPE " : "RIR ") + esc(f0.ef) : ""}` : ""}`; } if (!it.nE) return `<span class="rvnx0">Aún sin programar</span>`;
   const ss = rvSets(it); const k = rvKg(it, M.dec[it.key]); const ef = x => x.ef ? (x.efK === "rpe" ? "RPE " : "RIR ") + x.ef : "";
   if (!ss.length) return `<b>${esc(presSummary(it.nE) || it.nE.sxr || "")}</b>`;
   const f = ss[0]; const kg = (x, j) => it.hasKg && k != null ? fmt(rvKg(it, M.dec[it.key], j) + x.dk, 2) : null;
@@ -5791,14 +5792,14 @@ function rvEx(it) {
   const desc0 = o.desc ?? (nE.descanso || ((nE.series || [])[0] || {}).desc || ""), tempo0 = o.tempo ?? (nE.tempo || ""), dep0 = o.dep ?? "";
   return `<div class="rvx s-${it.st}${op ? " open" : ""}" data-k="${K}">
     <div class="rvxh"><div class="rvxn"><b>${esc(it.e.nombre)}</b><small>Pedido ${esc(presSummary(it.e) || it.e.sxr || "")}${(it.e.series || []).find(x => !esAprox(x) && effTxt(x)) ? " · " + esc(effTxt((it.e.series || []).find(x => !esAprox(x) && effTxt(x)))) : ""}</small></div><span class="rvpill ${pl[1]}">${pl[0]}</span></div>
-    <div class="rvdone">${it.nuevo ? `<span class="z-u"><b>Nuevo</b><i>la semana que viene</i></span>` : it.done.length ? it.cmp.map(z => `<span class="z-${z.st}"><b>${num(z.y.reps) == null && num(z.y.kg) == null ? "✓" : (z.y.kg != null && z.y.kg !== "" ? esc(fmt(num(z.y.kg), 2)) + "×" : "") + esc(z.y.reps ?? "?")}</b>${num(z.y.reps) == null && num(z.y.kg) == null ? `<i>Serie ${esc(z.y.serie || "")}</i>` : ""}${z.y.rir != null && z.y.rir !== "" ? `<i>RIR ${esc(z.y.rir)}</i>` : z.y.rpe ? `<i>RPE ${esc(z.y.rpe)}</i>` : ""}</span>`).join("") : `<span class="z-n"><b>No lo registró</b></span>`}</div>
-    ${it.hasKg && it.nE && !M.cambio[it.key] && !M.quitar[it.key] ? `<div class="rvdec">${["baja", "igual", "sube"].map(d => `<button data-rv="dec" data-k="${K}" data-d="${d}" class="${dec === d ? "on d-" + d : ""}">${d === "baja" ? "Bajar" : d === "igual" ? "Mantener" : "Subir"}</button>`).join("")}</div>` : ""}
+    <div class="rvdone">${it.nuevo ? `<span class="z-u"><b>Nuevo</b><i>la semana que viene</i></span>` : it.done.length ? it.cmp.map(z => `<span class="z-${z.st}"><b>${num(z.y.reps) === 0 ? "Sin hacer" : num(z.y.reps) == null && num(z.y.kg) == null ? "✓" : (z.y.kg != null && z.y.kg !== "" ? esc(fmt(num(z.y.kg), 2)) + "×" : "") + esc(z.y.reps ?? "?")}</b>${num(z.y.reps) == null && num(z.y.kg) == null ? `<i>Serie ${esc(z.y.serie || "")}</i>` : ""}${z.y.rir != null && z.y.rir !== "" ? `<i>${num(z.y.reps) === 0 ? "serie " + esc(z.y.serie || "") : "RIR " + esc(z.y.rir)}</i>` : z.y.rpe ? `<i>RPE ${esc(z.y.rpe)}</i>` : ""}</span>`).join("") : `<span class="z-n"><b>No lo registró</b></span>`}</div>
+    ${it.hasKg && it.nE && !M.cambio[it.key] && !M.quitar[it.key] ? `<div class="rvdec">${["baja", "igual", "sube"].map(d => `<button data-rv="dec" data-k="${K}" data-d="${d}" class="${dec === d ? "on d-" + d : ""}">${d === "baja" ? (it.asist ? "Más ayuda" : "Bajar") : d === "igual" ? "Mantener" : (it.asist ? "Menos ayuda" : "Subir")}</button>`).join("")}</div>` : ""}
     <div class="rvnx k-${it.hasKg ? dec : "igual"}"><span>Próxima</span>${rvNextTxt(it)}</div>
     ${M.yo[it.key] ? `<div class="rvnota yo"><i>Solo tú</i>${esc(M.yo[it.key])}</div>` : ""}${M.nc[it.key] ? `<div class="rvnota cl"><i>Cliente</i>${esc(M.nc[it.key])}</div>` : ""}
     ${M.quitar[it.key] ? `<div class="rvnota yo"><i>Quitado</i>No estará la semana que viene <button class="lnkb" data-rv="quitar" data-k="${K}">Deshacer</button></div>` : ""}
     <div class="rvbtns"><button class="rvedit${op ? " on" : ""}" data-rv="open" data-k="${K}">Editar</button>${it.nE || it.nuevo ? `<button class="rvedit" data-rv="pick-open" data-modo="sus" data-k="${K}">Sustituir</button>${M.quitar[it.key] ? "" : `<button class="rvedit" data-rv="quitar" data-k="${K}">Quitar</button>`}` : ""}</div>
     ${op ? `<div class="rvdet">
-      ${it.nE ? `<div class="rvsets">${ss.map((x, j) => `<div class="rvsr"><em>${j + 1}</em>${it.hasKg && k != null ? `<div class="rvstp"><button data-rv="dk" data-k="${K}" data-j="${j}" data-s="-1" aria-label="Menos carga">−</button><b>${esc(fmt(rvKg(it, dec, j) + x.dk, 2))}</b><button data-rv="dk" data-k="${K}" data-j="${j}" data-s="1" aria-label="Más carga">+</button></div>` : `<div class="rvstp0">—</div>`}
+      ${it.nE ? `<div class="rvsets">${ss.map((x, j) => `<div class="rvsr"><em>${j + 1}</em>${it.hasKg && k != null && !M.cambio[it.key] ? `<div class="rvstp"><button data-rv="dk" data-k="${K}" data-j="${j}" data-s="-1" aria-label="Menos carga">−</button><b>${esc(fmt(rvKg(it, dec, j) + x.dk, 2))}</b><button data-rv="dk" data-k="${K}" data-j="${j}" data-s="1" aria-label="Más carga">+</button></div>` : `<div class="rvstp0">—</div>`}
           ${rvSel(REPS, x.reps, `data-rvc="reps" data-k="${K}" data-j="${j}" aria-label="Reps"`)}${rvSel(EF.map(v => v), x.ef, `data-rvc="ef" data-k="${K}" data-j="${j}" aria-label="${efK === "rpe" ? "RPE" : "RIR"}"`, v => (efK === "rpe" ? "RPE " : "RIR ") + v)}
           <button class="rvx0" data-rv="rm" data-k="${K}" data-j="${j}" aria-label="Quitar serie">×</button></div>`).join("")}<button class="rvadd" data-rv="add" data-k="${K}">+ Serie</button></div>
       <div class="rvopts"><label>Descanso${rvSel(["1'", "90''", "2'", "2'30''", "3'", "4'"], desc0, `data-rvc="desc" data-k="${K}"`)}</label><label>Tempo${rvSel(["Libre", "2-0-1", "3-0-1", "3-1-1", "4-0-1"], tempo0 || "Libre", `data-rvc="tempo" data-k="${K}"`)}</label>
