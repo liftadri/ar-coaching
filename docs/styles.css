@@ -2603,3 +2603,17 @@ button.wkclock{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-c
 .rvinf textarea,.rvinf input[type=url]{width:100%;box-sizing:border-box}
 .rvverb{margin:4px 0 12px;background:#1c1f22;color:#fff;border-color:#1c1f22}
 .rvsw span{white-space:nowrap}.rvinfh b{min-width:0}
+/* Informe con vista en vivo */
+.rvinfseg{display:flex;gap:4px;background:var(--surface-2);border-radius:999px;padding:4px;margin:0 0 12px}
+.rvinfseg button{all:unset;cursor:pointer;flex:1;text-align:center;font-size:13.5px;font-weight:700;padding:7px 0;border-radius:999px;color:var(--muted)}
+.rvinfseg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.rvinfgrid .rvliveb{display:none}.rvinfgrid.vista .rvinfed{display:none}.rvinfgrid.vista .rvliveb{display:block}
+.rvlivet{margin:0 2px 8px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.rvlive{border-radius:16px;background:var(--bg);padding:2px}
+@media (min-width:900px){
+  .rvwrap.rvwide{max-width:1180px}
+  .rvinfseg{display:none}
+  .rvinfgrid,.rvinfgrid.vista{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+  .rvinfgrid .rvinfed,.rvinfgrid.vista .rvinfed{display:block}
+  .rvinfgrid .rvliveb,.rvinfgrid.vista .rvliveb{display:block;position:sticky;top:120px;max-height:calc(100vh - 210px);overflow:auto;border:1px solid #e1e2de;border-radius:16px;padding:12px;background:var(--surface);box-shadow:0 10px 30px -18px rgba(28,31,34,.45)}
+}

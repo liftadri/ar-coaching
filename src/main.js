@@ -5879,7 +5879,7 @@ function rvRender() {
   const msg = R.tab === "msg" ? rvInformeEd() : "";
   const T = [["sem", "Semana"], ["ej", "Entrenos"], ["prox", "Próxima"], ["hab", "Hábitos"], ["msg", "Informe"]];
   const nC = rvCambios().length;
-  el.innerHTML = `${M.autor === "ia" && !(R.rp && R.rp.publicado) ? `<div class="rvban">Borrador de la IA</div>` : ""}
+  el.classList.toggle("rvwide", R.tab === "msg"); el.innerHTML = `${M.autor === "ia" && !(R.rp && R.rp.publicado) ? `<div class="rvban">Borrador de la IA</div>` : ""}
     <div class="rvtabs" role="tablist">${T.map(([k, l]) => `<button role="tab" aria-selected="${R.tab === k}" data-rv="tab" data-t="${k}">${l}</button>`).join("")}</div>
     <datalist id="rvreps">${["1", "2", "3", "4", "5", "6", "8", "10", "12", "15", "20", "3–5", "4–6", "5–7", "6–8", "8–10", "10–12", "12–15", "15–20", "Máx", "3/lado", "30 s"].map(v => `<option value="${v}">`).join("")}</datalist>
     <div class="rvpane">${R.tab === "sem" ? sem : R.tab === "ej" ? ej : R.tab === "prox" ? rvProxima() : R.tab === "hab" ? hab : msg}</div>
@@ -5949,6 +5949,7 @@ document.addEventListener("click", async e => {
     case "inf-sw": { M.rep = M.rep || {}; const k = d.k; if (k === "peso") { const cur = M.rep.peso != null ? M.rep.peso : R.rp ? R.rp.mostrar_peso !== false : true; M.rep.peso = !cur; }
       else if (k.startsWith("vis:")) { const v = k.slice(4); const o = new Set(M.rep.ocultar || ((R.rp && R.rp.visual) || {}).ocultar || []); o.has(v) ? o.delete(v) : o.add(v); M.rep.ocultar = [...o]; }
       else { const o = new Set(M.rep.off || []); o.has(k) ? o.delete(k) : o.add(k); M.rep.off = [...o]; } R.dirty = true; break; }
+    case "inf-vista": R.infVista = d.v === "1"; break;
     case "inf-add": rvListaEd(d.k).push(""); R.dirty = true; break;
     case "inf-del": rvListaEd(d.k).splice(+d.i, 1); R.dirty = true; break;
     case "inf-mv": { const l = rvListaEd(d.k); const n = +d.i, m = n + (+d.s); if (m >= 0 && m < l.length) [l[n], l[m]] = [l[m], l[n]]; R.dirty = true; break; }
@@ -6004,7 +6005,7 @@ document.addEventListener("change", e => {
   else return;
   R.dirty = true; const y = window.scrollY; rvRender(); window.scrollTo(0, y);
 });
-document.addEventListener("input", e => { const t = e.target; if (!t || !t.dataset || !RV.m) return; const M = RV.m.mesa; if (t.dataset.rvc === "mensaje") { M.mensaje = t.value; M.msgMan = true; } else if (t.dataset.rvc === "analisis") { M.analisis = t.value; M.anaMan = true; } else if (t.dataset.rvc === "titular") M.titular = t.value; });
+document.addEventListener("input", e => { const t = e.target; if (!t || !t.dataset || !RV.m) return; const M = RV.m.mesa; if (RV.m.tab === "msg" && t.dataset.rvc) { if (t.dataset.rvc === "inf-t" || t.dataset.rvc === "inf-p") { const l = rvListaEd(t.dataset.k); const cur = splitItem(l[+t.dataset.i] || ""); const tt = t.dataset.rvc === "inf-t" ? t.value : cur.t || ""; const pp = t.dataset.rvc === "inf-p" ? t.value : cur.p || ""; l[+t.dataset.i] = pp ? `${tt} | ${pp}` : tt; } clearTimeout(rvLiveT); rvLiveT = setTimeout(rvLive, 150); } if (t.dataset.rvc === "mensaje") { M.mensaje = t.value; M.msgMan = true; } else if (t.dataset.rvc === "analisis") { M.analisis = t.value; M.anaMan = true; } else if (t.dataset.rvc === "titular") M.titular = t.value; });
 // Aplica a un ejercicio de la semana siguiente lo marcado en la revisión
 function rvAplicaEj(it, e) {
   const M = RV.m.mesa, o = M.opt[it.key] || {}; const dec = M.dec[it.key]; const k = rvKg(it, dec);
@@ -6033,6 +6034,16 @@ function rvListas() {
   const auto = { logros, mejorar: [...(base.mejorar || [])], tener_en_cuenta: [...(base.tener_en_cuenta || [])], foco };
   const out = {}; RV_SECS.forEach(([k]) => out[k] = rp.listas && rp.listas[k] ? rp.listas[k] : auto[k]); return out;
 }
+function rvRepSync() {
+  const R = RV.m, M = R.mesa, base = R.base || {}; const rp = M.rep || {}; const off = new Set(rp.off || []);
+  const L = rvListas(); RV_SECS.forEach(([k]) => { if (off.has(k)) L[k] = []; });
+  const kpis = {}; Object.entries(base.kpis || {}).forEach(([k, v]) => { if (!off.has("kpi:" + k)) kpis[k] = v; });
+  const ocu = rp.ocultar || ((R.rp && R.rp.visual) || {}).ocultar || []; const vk = ocu.slice().sort().join(",");
+  R.vis = R.vis || {}; if (!R.vis[vk] && !R.visP) { R.visP = repVisual(R.cid, R.fin, ocu).then(v => { R.vis[vk] = v; R.visP = null; rvLive(); }).catch(() => { R.vis[vk] = { ocultar: ocu }; R.visP = null; }); }
+  return { id: (R.rp && R.rp.id) || "prev", client_id: R.cid, fecha: R.fin, semana: base.semana || (R.rp && R.rp.semana) || "", titular: M.titular || rvTitular(), kpis, logros: L.logros, mejorar: L.mejorar, tener_en_cuenta: L.tener_en_cuenta, foco: L.foco, mensaje: off.has("mensaje") ? "" : M.mensaje, mostrar_peso: rp.peso != null ? rp.peso : R.rp ? R.rp.mostrar_peso !== false : true, visual: R.vis[vk] || null };
+}
+let rvLiveT = null;
+function rvLive() { const el = $("#rvlive"); if (!el || !RV.m || !RV.m.base) return; try { el.innerHTML = `<div class="rp">${reportHTML(rvRepSync())}</div>`; } catch (er) { console.warn("live", er); } }
 async function rvBase() { const R = RV.m; if (!R.base) { try { R.base = await autoReport(R.cid, R.fin); } catch (er) { console.warn("autoReport", er); R.base = {}; } } return R.base; }
 async function rvReporte() {
   const R = RV.m, M = R.mesa; const base = await rvBase(); const rp = M.rep || {}; const off = new Set(rp.off || []);
@@ -6180,7 +6191,8 @@ function rvInformeEd() {
   const lista = (k, t) => { const its = L[k] || []; const apag = off.has(k); return `<section class="rvinf${apag ? " off" : ""}"><div class="rvinfh"><b>${esc(t)}</b>${sw(k, apag ? "Oculto" : "Se ve", !apag)}</div>
     ${apag ? "" : `${its.map((x, n) => { const p2 = splitItem(x); return `<div class="rvli"><div class="rvlit"><input data-rvc="inf-t" data-k="${k}" data-i="${n}" value="${esc(p2.t)}" placeholder="Frase corta"><input data-rvc="inf-p" data-k="${k}" data-i="${n}" value="${esc(p2.p || "")}" placeholder="Explicación (opcional)"></div><div class="rvlib"><button data-rv="inf-mv" data-k="${k}" data-i="${n}" data-s="-1" aria-label="Subir">↑</button><button data-rv="inf-del" data-k="${k}" data-i="${n}" aria-label="Quitar">×</button></div></div>`; }).join("")}
       <button class="rvadd2" data-rv="inf-add" data-k="${k}">+ Añadir</button>${rp.listas && rp.listas[k] ? `<button class="lnkb" data-rv="inf-auto" data-k="${k}">Volver a lo automático</button>` : ""}`}</section>`; };
-  return `<div class="f"><label>Titular</label><input data-rvc="titular" value="${esc(M.titular)}"></div>
+  setTimeout(rvLive, 0);
+  return `<div class="rvinfseg"><button class="${R.infVista ? "" : "on"}" data-rv="inf-vista" data-v="0">Editar</button><button class="${R.infVista ? "on" : ""}" data-rv="inf-vista" data-v="1">Vista en vivo</button></div><div class="rvinfgrid${R.infVista ? " vista" : ""}"><div class="rvinfed"><div class="f"><label>Titular</label><input data-rvc="titular" value="${esc(M.titular)}"></div>
     <section class="rvinf"><div class="rvinfh"><b>Datos de arriba</b></div><div class="rvsws">${sw("peso", "Peso medio", peso)}${kp.map(k => sw("kpi:" + k, cap(k), !off.has("kpi:" + k))).join("")}</div></section>
     <section class="rvinf"><div class="rvinfh"><b>Bloques visuales</b></div><div class="rvsws">${RV_BLOQ.map(([k, l]) => sw("vis:" + k, l.replace(/ \(.*\)/, ""), !ocu.has(k))).join("")}</div></section>
     ${RV_SECS.map(([k, t]) => lista(k, t)).join("")}
@@ -6189,6 +6201,7 @@ function rvInformeEd() {
     <section class="rvinf"><div class="rvinfh"><b>Vídeo para ${nom}</b><small>opcional</small></div><input data-rvc="inf-video" type="url" inputmode="url" value="${esc(rp.video != null ? rp.video : (R.rp && R.rp.video_url) || "")}" placeholder="Enlace de YouTube, Loom, Drive…"></section>
     <section class="rvinf priv"><div class="rvinfh"><b>Análisis</b><i class="rvpriv">Solo tú</i></div>${M.anaMan ? `<button class="lnkb" data-rv="rehacer" data-w="ana">Rehacer con lo marcado</button>` : ""}<textarea data-rvc="analisis" rows="10">${esc(M.analisis)}</textarea></section>
     <button class="btn block rvverb" data-rv="ver">Ver cómo le queda a ${nom}</button>
-    ${R.rp && R.rp.publicado ? `<p class="tiny muted">Ya enviada ${esc(relTime(R.rp.publicado_en))}. Si publicas de nuevo, se actualiza la que ya tiene.</p>` : ""}`;
+    ${R.rp && R.rp.publicado ? `<p class="tiny muted">Ya enviada ${esc(relTime(R.rp.publicado_en))}. Si publicas de nuevo, se actualiza la que ya tiene.</p>` : ""}</div>
+    <aside class="rvliveb"><p class="rvlivet">Así lo verá ${nom}</p><div id="rvlive" class="rvlive"><div class="empty">Preparando…</div></div></aside></div>`;
 }
 function rvListaEd(k) { const M = RV.m.mesa; M.rep = M.rep || {}; M.rep.listas = M.rep.listas || {}; if (!M.rep.listas[k]) M.rep.listas[k] = [...(rvListas()[k] || [])]; return M.rep.listas[k]; }
