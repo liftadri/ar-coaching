@@ -4083,7 +4083,7 @@ async function viewMeso(h) {
   // Objetivos
   const obs = b.objetivos || [];
   const obCard = o => { const a = mzObjVal(o, D), i0 = num(o.inicial), m = num(o.meta); const p = a != null && i0 != null && m != null && m !== i0 ? Math.max(0, Math.min(100, Math.round(100 * (a - i0) / (m - i0)))) : null; const u = o.unidad ? " " + esc(o.unidad) : "";
-    return `<div class="mzob${o.tipo === "secundario" ? "" : " p"}"><span class="mzl">${o.tipo === "secundario" ? "Secundario" : "Principal"}</span><b>${esc(o.texto || "Sin texto")}</b>
+    return `<div class="mzob${o.tipo === "secundario" ? "" : " p"}"><div class="mzobh"><span class="mzl">${o.tipo === "secundario" ? "Secundario" : "Principal"}</span>${smartChips(smartObj(o, b))}</div><b>${esc(o.texto || "Sin texto")}</b>${o.deficit ? `<p class="mzdef">Para qué · ${esc(o.deficit)}</p>` : ""}
     ${i0 != null || m != null || a != null ? `<div class="mzm"><span>Inicio <b>${mzFmt(i0)}${u}</b></span><span>Ahora <b>${mzFmt(a)}${a != null ? u : ""}</b></span><span>Meta <b>${mzFmt(m)}${u}</b></span></div>` : ""}${p != null ? `<div class="mzpb"><i style="width:${p}%"></i></div>` : ""}
     <div class="mzch">${o.fuente === "e1rm" ? `<span>e1RM · ${esc(o.ref)}</span>` : o.fuente === "test" ? `<span>Test · ${esc(o.ref)}</span>` : ""}${o.fecha ? `<span>Hasta el ${esc(fdate(o.fecha, { day: "numeric", month: "short" }))}</span>` : ""}${p != null ? `<span>${p} % del camino</span>` : ""}</div></div>`; };
   const obHtml = `<section class="card mzc"><div class="mzhd"><h2>Objetivos SMART</h2>${ed("obj")}</div><p class="tiny muted mzpriv">Solo lo ves tú</p>${obs.length ? [...obs.filter(o => o.tipo !== "secundario"), ...obs.filter(o => o.tipo === "secundario")].map(obCard).join("") : `<p class="small muted">Sin objetivos todavía. Añade uno o varios principales y los secundarios.</p>`}</section>`;
@@ -4121,7 +4121,10 @@ function mzObjRow(o = {}) {
   <textarea name="texto" rows="2" placeholder="Ej. Subir el e1RM de sentadilla de 120 a 127,5 kg antes del 6 de diciembre">${esc(o.texto || "")}</textarea>
   <div class="row"><select name="fuente" aria-label="Cómo se mide"><option value="manual"${!o.fuente || o.fuente === "manual" ? " selected" : ""}>Lo apunto yo</option><option value="e1rm"${o.fuente === "e1rm" ? " selected" : ""}>e1RM de un ejercicio</option><option value="test"${o.fuente === "test" ? " selected" : ""}>Resultado de un test</option></select><input name="ref" list="mz-refs" value="${esc(o.ref || "")}" placeholder="Ejercicio o test" class="grow"></div>
   <div class="mzgrid4"><label>Inicio<input name="inicial" inputmode="decimal" value="${esc(o.inicial ?? "")}"></label><label>Ahora<input name="actual" inputmode="decimal" value="${esc(o.actual ?? "")}" placeholder="auto"></label><label>Meta<input name="meta" inputmode="decimal" value="${esc(o.meta ?? "")}"></label><label>Unidad<input name="unidad" value="${esc(o.unidad || "")}" placeholder="kg, cm…"></label></div>
-  <label class="mzlab">Fecha límite<input type="date" name="fecha" value="${esc(o.fecha || "")}"></label></div>`;
+  <label class="mzlab">Fecha límite<input type="date" name="fecha" value="${esc(o.fecha || "")}"></label>
+  <label class="mzlab">Relevante · de qué déficit sale o para qué le sirve<input name="deficit" value="${esc(o.deficit || "")}" placeholder="Ej. Le falta fuerza en la salida de la guardia"></label>
+  <label class="mzchk"><input type="checkbox" name="alcanzable" value="1"${o.alcanzable === true || o.alcanzable === "1" ? " checked" : ""}> Alcanzable para su nivel en este plazo</label>
+  <div class="mzsm" data-smart>${smartChips(smartObj(o, (S.mz && (S.coach.pl.bloques || [])[S.mz.i]) || {}))}<span class="tiny muted" data-smf></span></div></div>`;
 }
 function mzTestRow(x = {}) {
   return `<div class="mzrow" data-mzr><div class="row"><input name="nombre" list="mz-tests" value="${esc(x.nombre || "")}" placeholder="Nombre del test, igual que en Tests" class="grow"><button type="button" class="btn ghost sm" data-act="mz-row-del" aria-label="Quitar">✕</button></div>
@@ -4135,7 +4138,7 @@ function mzEdit(k) {
   const dl = `<datalist id="mz-refs">${[...exs, ...tns].map(n => `<option value="${esc(n)}">`).join("")}</datalist><datalist id="mz-tests">${tns.map(n => `<option value="${esc(n)}">`).join("")}</datalist>`;
   const wrap = (h, body, help = "") => sheet(`<h2>${h}</h2>${help ? `<p class="tiny muted" style="margin:0">${help}</p>` : ""}<form id="f-mz" data-k="${k}" class="mzf">${body}${dl}<button class="btn pri block">Guardar</button><button type="button" class="btn ghost block" data-act="close">Cancelar</button></form>`);
   if (k === "res") return wrap("Mesociclo", `<div class="f"><label>Nombre</label><input name="nombre" value="${esc(b.nombre || "")}" required></div><div class="f"><label>Modelo</label><select name="modelo"><option value="">Sin indicar</option>${Object.entries(MZ_MOD).map(([v, l]) => `<option value="${v}"${b.modelo === v ? " selected" : ""}>${l}</option>`).join("")}</select></div><div class="f"><label>Objetivo del bloque <span class="opt-l">privado</span></label><textarea name="objetivo" rows="2">${esc(b.objetivo || "")}</textarea></div><div class="f"><label>Familiarización y afinamiento para los tests <span class="opt-l">privado</span></label><textarea name="plan_test" rows="3" placeholder="Ej. Singles al 85-90 % en S3. Afinamiento en S4 con el volumen a la mitad.">${esc(b.plan_test || "")}</textarea></div>`, "El cliente solo ve el nombre, las semanas y el foco.");
-  if (k === "obj") return wrap("Objetivos SMART", `<div id="mz-rows" class="mzrows">${(b.objetivos || []).map(mzObjRow).join("") || mzObjRow()}</div><button type="button" class="btn block" data-act="mz-row-add" data-t="obj">+ Añadir objetivo</button>`, "Puede haber varios principales. Si lo ligas a un ejercicio o a un test, el valor actual se rellena solo.");
+  if (k === "obj") return wrap("Objetivos SMART", `<div id="mz-rows" class="mzrows">${(b.objetivos || []).map(mzObjRow).join("") || mzObjRow()}</div><button type="button" class="btn block" data-act="mz-row-add" data-t="obj">+ Añadir objetivo</button>`, "Cada objetivo tiene que ser SMART. S específico (qué ejercicio, test o medida), M medible (meta con número), A alcanzable (realista para su nivel y el plazo), R relevante (sale de un déficit o de lo que quiere) y T temporal (fecha dentro del bloque). Las letras se ponen en verde cuando se cumplen.");
   if (k === "tests") return wrap("Tests clave", `<div id="mz-rows" class="mzrows">${(b.tests || []).map(mzTestRow).join("") || mzTestRow()}</div><button type="button" class="btn block" data-act="mz-row-add" data-t="tests">+ Añadir test</button>`, "Usa el mismo nombre con el que guardas el test en Evolución › Tests para que se rellenen los resultados.");
   if (k === "micro") return wrap("Microciclos", (b.semanas || []).map((w, j) => { const x = (b.micro || {})[j] || {}; return `<div class="mzrow" data-w="${j}"><b>${esc(w.nombre || "S" + (j + 1))} <span class="tiny muted">${esc(fdate(w.inicio, { day: "numeric", month: "short" }))} – ${esc(fdate(w.fin, { day: "numeric", month: "short" }))}</span></b>
     <div class="mzgrid4"><label>Tipo<select name="tipo">${MZ_TIPOS.map(([v, l]) => `<option value="${v}"${(w.tipo || "carga") === v ? " selected" : ""}>${l}</option>`).join("")}</select></label><label>RIR<input name="rir" value="${esc(x.rir || "")}" placeholder="2–3"></label><label>Series<input name="series" value="${esc(x.series || "")}" placeholder="14"></label></div>
@@ -4147,7 +4150,7 @@ async function saveMz(f) {
   const { i } = S.mz; const k = f.dataset.k; const b = (S.coach.pl.bloques || [])[i]; const g = (el, n) => { const x = el.querySelector(`[name="${n}"]`); return x ? x.value.trim() : ""; };
   try {
     if (k === "res") await mzSave(i, { modelo: g(f, "modelo"), objetivo: g(f, "objetivo"), plan_test: g(f, "plan_test") }, { nombre: g(f, "nombre") });
-    if (k === "obj") await mzSave(i, { objetivos: [...f.querySelectorAll("[data-mzr]")].map(r => ({ tipo: g(r, "tipo"), texto: g(r, "texto"), fuente: g(r, "fuente"), ref: g(r, "ref"), inicial: g(r, "inicial").replace(",", "."), actual: g(r, "actual").replace(",", "."), meta: g(r, "meta").replace(",", "."), unidad: g(r, "unidad"), fecha: g(r, "fecha") })).filter(o => o.texto) });
+    if (k === "obj") await mzSave(i, { objetivos: [...f.querySelectorAll("[data-mzr]")].map(r => ({ tipo: g(r, "tipo"), texto: g(r, "texto"), fuente: g(r, "fuente"), ref: g(r, "ref"), inicial: g(r, "inicial").replace(",", "."), actual: g(r, "actual").replace(",", "."), meta: g(r, "meta").replace(",", "."), unidad: g(r, "unidad"), fecha: g(r, "fecha"), deficit: g(r, "deficit"), alcanzable: !!(r.querySelector('[name="alcanzable"]') || {}).checked })).filter(o => o.texto) });
     if (k === "tests") await mzSave(i, { tests: [...f.querySelectorAll("[data-mzr]")].map(r => ({ nombre: g(r, "nombre"), rol: g(r, "rol"), f_ini: g(r, "f_ini"), f_fin: g(r, "f_fin"), meta: g(r, "meta"), swc: g(r, "swc").replace(",", ".") })).filter(x => x.nombre) });
     if (k === "micro") { const micro = {}; const semanas = (b.semanas || []).map((w, j) => { const r = f.querySelector(`[data-w="${j}"]`); micro[j] = { rir: g(r, "rir"), series: g(r, "series"), notas: g(r, "notas") }; return { ...w, tipo: g(r, "tipo"), foco: g(r, "foco") }; }); await mzSave(i, { micro }, { semanas }); }
     if (k === "clave") await mzSave(i, { clave: f.clave.value.split("\n").map(x => x.trim()).filter(Boolean) });
@@ -6232,6 +6235,23 @@ function blqActual(pl, c, t = today(), margen = 0) {
   const rango = b => { const ws = b.semanas || []; return [ws.length ? ws[0].inicio : b.inicio, ws.length ? ws[ws.length - 1].fin : b.fin]; };
   return bl.find(b => { const [i, f] = rango(b); return i && f && i <= addDays(t, margen) && t <= f; }) || null;
 }
+const SMART_L = [["S", "Específico", "Qué variable exacta: ejercicio, test o medida"], ["M", "Medible", "Meta con número y unidad o ligada a un test"], ["A", "Alcanzable", "Lo has valorado realista para su nivel y el plazo"], ["R", "Relevante", "Sale de un déficit o de lo que el cliente quiere"], ["T", "Temporal", "Fecha límite dentro del bloque"]];
+function smartObj(o, b) {
+  const tk = ((b && b.tests) || []).filter(x => x.nombre); const tq = o.ref && tk.find(x => tKey(x.nombre) === tKey(o.ref));
+  const ws = (b && b.semanas) || []; const fin = ws.length ? ws[ws.length - 1].fin : b && b.fin;
+  const meta = num(o.meta) != null ? num(o.meta) : tq ? num(String(tq.meta || "").replace(",", ".").replace(/[^\d.\-]/g, "")) : null;
+  const fecha = o.fecha || (tq && tq.f_fin) || "";
+  const r = { S: !!(String(o.texto || "").trim().length >= 12 && String(o.ref || "").trim()), M: meta != null && !!(o.ref || o.unidad), A: o.alcanzable === true || o.alcanzable === "1", R: !!String(o.deficit || "").trim(), T: !!fecha && (!fin || fecha <= addDays(fin, 3)) };
+  r.falta = SMART_L.filter(([k]) => !r[k]).map(([, n]) => n); r.ok = !r.falta.length;
+  const i0 = num(o.inicial), sw = tq ? num(String(tq.swc || "").replace(",", ".")) : null;
+  r.bajoSwc = i0 != null && meta != null && sw != null && sw > 0 && Math.abs(meta - i0) < sw;
+  return r;
+}
+function smartChips(r) { return `<span class="smc">${SMART_L.map(([k, n, h]) => `<i class="${r[k] ? "ok" : ""}" title="${esc(n + ": " + h)}">${k}</i>`).join("")}</span>`; }
+document.addEventListener("input", e => { const f = e.target.closest && e.target.closest('#f-mz[data-k="obj"]'); if (!f) return; const r = e.target.closest("[data-mzr]"); if (!r) return; const v = n => { const x = r.querySelector(`[name="${n}"]`); return x ? (x.type === "checkbox" ? x.checked : x.value.trim()) : ""; };
+  const o = { texto: v("texto"), ref: v("ref"), unidad: v("unidad"), meta: v("meta").replace(",", "."), inicial: v("inicial").replace(",", "."), fecha: v("fecha"), deficit: v("deficit"), alcanzable: v("alcanzable") };
+  const sm = smartObj(o, (S.mz && (S.coach.pl.bloques || [])[S.mz.i]) || {}); const box = r.querySelector("[data-smart]"); if (box) box.innerHTML = smartChips(sm) + `<span class="tiny muted">${sm.ok ? "Objetivo SMART ✓" : "Falta " + esc(sm.falta.join(", ").toLowerCase())}</span>`; });
+document.addEventListener("change", e => { if (e.target.name === "alcanzable" && e.target.closest('#f-mz[data-k="obj"]')) e.target.dispatchEvent(new Event("input", { bubbles: true })); });
 function objFaltas(b, ctx) {
   // ctx: { as: asignaciones del cliente (fecha, tipo), ts: filas de «tests» del cliente, t: hoy }
   const t = ctx.t || today(); const out = []; if (!b) return out;
@@ -6244,9 +6264,9 @@ function objFaltas(b, ctx) {
   const hayDia = f => (ctx.as || []).some(a => a.fecha === f && !["formulario", "peso", "nota"].includes(a.tipo));
   ob.forEach(o => {
     const txt = (o.texto || o.ref || "Objetivo").slice(0, 70);
-    const tq = o.ref && tk.find(x => tKey(x.nombre) === tKey(o.ref)); if ((o.meta == null || o.meta === "") && !(tq && tq.meta != null && tq.meta !== "")) out.push({ k: "warn", t: "Objetivo sin meta", s: txt });
+    const sm = smartObj(o, b); if (!sm.ok) out.push({ k: "warn", t: "Objetivo no SMART", s: `${txt} · falta ${sm.falta.join(", ").toLowerCase()}` });
+    if (sm.bajoSwc) out.push({ k: "warn", t: "La meta no supera el cambio mínimo", s: `${txt} · con ese cambio no se distingue una mejora real` });
     if (o.fuente === "test" && o.ref && !tk.some(x => tKey(x.nombre) === tKey(o.ref))) out.push({ k: "warn", t: "Objetivo sin test que lo mida", s: txt });
-    if (!o.fuente && !o.ref) out.push({ k: "warn", t: "Objetivo sin forma de medirlo", s: txt });
   });
   tk.forEach(x => {
     const n = x.nombre.slice(0, 60); const o = ob.find(y => y.ref && tKey(y.ref) === tKey(x.nombre)) || ob.find(y => y.ref && tKey(x.nombre).includes(tKey(y.ref)));
