@@ -1378,12 +1378,29 @@ function supRuns(exs) {
   const out = []; let i = 0;
   while (i < exs.length) { const b = String(exs[i].bloque || "").trim(); const m = b.match(/^([A-Z])(\d+)$/i); let j = i + 1;
     if (m) { while (j < exs.length) { const m2 = String(exs[j].bloque || "").trim().match(/^([A-Z])(\d+)$/i); if (!m2 || m2[1].toUpperCase() !== m[1].toUpperCase()) break; j++; } }
+    else if (AMR_RX.test(b)) { while (j < exs.length && String(exs[j].bloque || "").trim().toLowerCase() === b.toLowerCase()) j++; out.push({ amr: true, sup: false, idx: Array.from({ length: j - i }, (_, k) => i + k) }); i = j; continue; }
     else if (SUP_RX.test(b)) { while (j < exs.length && String(exs[j].bloque || "").trim() === b) j++; }
     out.push(j - i >= 2 ? { sup: true, idx: Array.from({ length: j - i }, (_, k) => i + k) } : { sup: false, idx: [i] }); i = j; }
   return out;
 }
 const supNombre = n => n === 2 ? "Superserie" : n === 3 ? "Triserie" : "Circuito";
 const supWrap = (idx, html) => `<div class="wsup" data-n="${idx.length}"><div class="wsuph"><b>🔗 ${supNombre(idx.length)}</b><span>Haz una serie de cada ejercicio seguidas, sin descanso entre ellos. Descansa al terminar la ronda y repite.</span></div>${html}</div>`;
+// AMRAP por tiempo (17/12/2026): ejercicios seguidos con un bloque que contiene «AMRAP» (p. ej. «AMRAP 12'»).
+// El cliente solo apunta los kg de cada ejercicio, las rondas que hizo y el RPE final. Se guarda con tipo «amrap_t».
+const AMR_RX = /\bamrap\b/i;
+const esAmrT = e => !!e && AMR_RX.test(String(e.bloque || ""));
+const amrMin = b => { const m = String(b || "").match(/(\d+(?:[.,]\d+)?)\s*(?:'|min)/i) || String(b || "").match(/amrap\s*(\d+(?:[.,]\d+)?)/i); return m ? m[1].replace(".", ",") : ""; };
+const amrIni = (exs, ei) => { const b = String(exs[ei].bloque || "").trim().toLowerCase(); let i = ei; while (i > 0 && String(exs[i - 1].bloque || "").trim().toLowerCase() === b) i--; return i; };
+const amrReps = e => { const x = (e.series || []).find(y => !esAprox(y)) || {}; const r = x.reps != null && x.reps !== "" ? `${x.reps}${udS(x.ud) || " reps"}` : String(e.sxr || "").replace(/^\s*\d+\s*[x×]\s*/i, "") ; return [r, x.kg != null && x.kg !== "" ? `${fmt(num(x.kg), 2)} kg` : ""].filter(Boolean).join(" · "); };
+const amrTxt = y => [y.kg != null && y.kg !== "" ? `${fmt(num(y.kg), 2)} kg` : "", y.rondas != null ? `${fmt(num(y.rondas), 1)} rondas` : "", y.rpe != null ? `RPE ${fmt(num(y.rpe), 1)}` : ""].filter(Boolean).join(" · ") || "Hecho";
+function amrBlk(el) { const blk = el.closest(".wblk"); if (!blk) return; const bc = blk.querySelector(".wkbc"); if (!bc) return; const n = +bc.dataset.n; const amr = blk.querySelectorAll(".wamr"); let d = blk.querySelectorAll(".wxc.ok").length; amr.forEach(w => { if (String(w.querySelector('[data-f="rondas"]').value).trim()) d += w.querySelectorAll(".wamre").length; }); bc.textContent = (d >= n ? "✓ " : "") + d + "/" + n; bc.classList.toggle("ok", d >= n); }
+function amrHtml(idx, exs, draft) {
+  const k0 = `amr-${idx[0]}`, dv = draft[k0] || {}, min = amrMin(exs[idx[0]].bloque);
+  return `<div class="wamr" data-amr="${idx[0]}"><div class="wamrh"><b>⏱ AMRAP${min ? ` ${esc(min)} min` : ""}</b><span>Haz rondas seguidas de todo${min ? ` durante ${esc(min)} min` : ""}, sin parar más de lo justo. Al acabar apunta los kilos, las rondas y lo duro que fue.</span></div>
+  ${idx.map(ei => { const e = exs[ei], d = draft[`${ei}-0`] || {}; const x = (e.series || []).find(y => !esAprox(y)) || {}; return `<div class="wamre"><span class="wamrn"><b>${esc(String(e.nombre).replace(/\.$/, ""))}</b><small>${esc(amrReps(e))}</small>${e.notas ? `<small class="wamrno">${esc(String(e.notas).split("\n")[0])}</small>` : ""}</span><label class="wamrk"><input inputmode="decimal" data-k="${ei}-0" data-f="kg" value="${esc(d.kg ?? "")}" placeholder="${esc(x.kg != null && x.kg !== "" ? x.kg : "–")}" aria-label="Kilos ${esc(e.nombre)}"><span>kg</span></label></div>`; }).join("")}
+  <div class="wamrf"><label><span>Rondas</span><input inputmode="decimal" data-k="${k0}" data-f="rondas" value="${esc(dv.rondas ?? "")}" placeholder="0" aria-label="Rondas hechas"></label><label><span>RPE final</span><select data-k="${k0}" data-f="rpe" aria-label="RPE final"><option value="">–</option>${[6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map(v => `<option value="${v}"${String(dv.rpe) === String(v) ? " selected" : ""}>${String(v).replace(".", ",")}</option>`).join("")}</select></label></div>
+  <p class="wamrhelp">Rondas: las completas. Si te quedaste a mitad, pon por ejemplo 5,5. RPE: lo duro que fue del 6 (fácil) al 10 (no podías más).</p></div>`;
+}
 // Texto de notas por párrafos: si un párrafo empieza con una línea corta sin punto, va como subtítulo
 // Texto legible a partir de cualquier nota (también las antiguas): un párrafo por bloque, una idea por línea,
 // listas con «·» en líneas, frases largas separadas, y 8' / 30'' como «8 min» / «30 s».
@@ -1558,7 +1575,7 @@ async function viewWorkout(id) {
     <div class="wkgo"><button type="button" class="btn pri block" data-act="w-start" data-id="${esc(id)}">Empezar entreno</button></div>`, { back: "entreno", noTabs: true });
     return;
   }
-  S.wkOpen = exs.findIndex((e, ei) => { const n = e.series && e.series.length ? e.series.length : seriesOf(e.sxr); if (!n) return !(draft[`${ei}-done`] || {}).hecho; for (let si = 0; si < n; si++) if (!(draft[`${ei}-${si}`] || {}).ok) return true; return false; });
+  S.wkOpen = exs.findIndex((e, ei) => { if (esAmrT(e)) { const v = (draft[`amr-${amrIni(exs, ei)}`] || {}).rondas; return v == null || v === ""; } const n = e.series && e.series.length ? e.series.length : seriesOf(e.sxr); if (!n) return !(draft[`${ei}-done`] || {}).hecho; for (let si = 0; si < n; si++) if (!(draft[`${ei}-${si}`] || {}).ok) return true; return false; });
   const exHtml = (e, ei) => {
     const n = seriesOf(e.sxr); const prev = lastSets(e.nombre); if (e.series && e.series.length) return presClient(e, ei, prev, draft, wo);
     const prevKg = prev ? Math.max(...prev.s.filter(x => !esAprox(x)).map(x => num(x.kg)).filter(x => x != null), -Infinity) : null; const pk = prevKg != null && isFinite(prevKg) ? prevKg : null;
@@ -1574,9 +1591,9 @@ async function viewWorkout(id) {
   ${c.calentamiento || notas || c.objetivo ? `<details class="card wkinfo"><summary>Calentamiento y notas</summary>${c.objetivo ? `<p class="ntp"><b>Objetivo</b>${esc(c.objetivo)}</p>` : ""}${c.calentamiento ? `<p class="ntp"><b>Calentamiento</b>${esc(txtParas(c.calentamiento).map(p => [p.head, ...p.ls].filter(Boolean).join("\n")).join("\n"))}</p>` : ""}${notas ? notasHtml(notas) : ""}</details>` : ""}
   <form id="f-workout" data-id="${esc(id)}" class="wkform">
   ${(() => { const G = wkGroups(exs); const runs = supRuns(exs); const one = ei => exNotaWrap(ei, draft, exHtml(exs[ei], ei));
-    const pinta = idx => runs.filter(r => r.idx.some(i => idx.includes(i))).map(r => { const ii = r.idx.filter(i => idx.includes(i)); return r.sup && ii.length >= 2 ? supWrap(ii, ii.map(one).join("")) : ii.map(one).join(""); }).join("");
+    const pinta = idx => runs.filter(r => r.idx.some(i => idx.includes(i))).map(r => { const ii = r.idx.filter(i => idx.includes(i)); if (r.amr) return amrHtml(ii, exs, draft); return r.sup && ii.length >= 2 ? supWrap(ii, ii.map(one).join("")) : ii.map(one).join(""); }).join("");
     if (!G) return pinta(exs.map((_, i) => i));
-    const exOk = (e, ei) => { const n = e.series && e.series.length ? e.series.length : seriesOf(e.sxr); if (!n) return !!(draft[`${ei}-done`] || {}).hecho; for (let si = 0; si < n; si++) if (!(draft[`${ei}-${si}`] || {}).ok) return false; return true; };
+    const exOk = (e, ei) => { if (esAmrT(e)) { const v = (draft[`amr-${amrIni(exs, ei)}`] || {}).rondas; return v != null && v !== ""; } const n = e.series && e.series.length ? e.series.length : seriesOf(e.sxr); if (!n) return !!(draft[`${ei}-done`] || {}).hecho; for (let si = 0; si < n; si++) if (!(draft[`${ei}-${si}`] || {}).ok) return false; return true; };
     return G.map(g => { const d = g.idx.filter(i => exOk(exs[i], i)).length, n = g.idx.length, op = g.idx.includes(S.wkOpen);
       return `<details class="wblk"${op ? " open" : ""}><summary class="wkbh"><span class="wkbl">${g.letra}</span><span class="wkbn">${esc(g.nombre || "Bloque " + g.letra)}${runs.some(r => r.sup && g.idx.filter(i => r.idx.includes(i)).length >= 2) ? ` <span class="wsupc">🔗 ${supNombre(Math.max(...runs.filter(r => r.sup).map(r => g.idx.filter(i => r.idx.includes(i)).length)))}</span>` : ""}</span><span class="wkbc${d >= n ? " ok" : ""}" data-n="${n}">${d >= n ? "✓ " : ""}${d}/${n}</span><span class="wxchev" aria-hidden="true"></span></summary><div class="wkbb">${pinta(g.idx)}</div></details>`; }).join(""); })()}
   <input type="hidden" name="rpe"><input type="hidden" name="com">
@@ -1640,7 +1657,11 @@ function workoutSets(f, a) {
   // Solo cuentan las series marcadas con ✓. Si no se ha marcado ninguna (registro sin ✓), cuentan las que tengan datos.
   const anyOk = !!f.querySelector(".set.done,.pset.done");
   const rowOk = k => { if (!anyOk) return true; const el = f.querySelector(`[data-k="${k}"][data-f]`); const r = el && el.closest(".set,.pset"); return r ? r.classList.contains("done") : true; };
-  ((a.contenido || {}).ejercicios || []).forEach((e, ei) => {
+  const exsA = (a.contenido || {}).ejercicios || [];
+  exsA.forEach((e, ei) => {
+    if (esAmrT(e)) { const s0 = amrIni(exsA, ei); const v = (k, fl) => { const el = f.querySelector(`[data-k="${k}"][data-f="${fl}"]`); return el ? num(el.value) : null; };
+      const rondas = v(`amr-${s0}`, "rondas"), rpe = v(`amr-${s0}`, "rpe"); let kg = v(`${ei}-0`, "kg"); if (kg == null && rondas != null) { const el = f.querySelector(`[data-k="${ei}-0"][data-f="kg"]`); if (el && num(el.placeholder) != null) kg = num(el.placeholder); }
+      if (rondas != null || kg != null || rpe != null) sets.push({ ejercicio: e.nombre, serie: 1, kg, reps: null, rir: null, tipo: "amrap_t", rondas, rpe, amrap: String(e.bloque || "").trim() }); return; }
     if (e.series && e.series.length) { e.series.forEach((x, si) => { const g = fld => { const el = f.querySelector(`[data-k="${ei}-${si}"][data-f="${fld}"]`); return el ? num(el.value) : null; }; let kg = g("kg"); const reps = g("reps"), rpe = g("rpe"), esf = g("esf"), vel = g("vel"); let rir = g("rir");
       if (kg == null) { const el = f.querySelector(`[data-k="${ei}-${si}"][data-f="kg"]`); if (el && el.dataset.plan != null && reps != null && num(el.placeholder) != null) kg = num(el.placeholder); }
       if (rir == null && rpe != null) rir = Math.max(0, 10 - rpe);
@@ -1818,7 +1839,7 @@ function sesKpis(w) { const st = sesStats(w); return [w.rpe_sesion != null ? [w.
 function sesBody(w) {
   if (w.actividad) return `<p class="small muted" style="margin:0">Actividad extra apuntada por el cliente${w.comentario ? "" : "."}</p>${w.comentario ? `<div class="sescom"><span>Comentario</span>${esc(w.comentario)}</div>` : ""}`;
   const g = groupSets(w.sets); const notas = w.notas_ej || {};
-  const ex = g.map(e => { const ss = e.s.filter(y => !y.hecho); const ef = ss.filter(y => !esAprox(y)); const top = ef.filter(y => num(y.kg) != null).sort((a, b) => b.kg - a.kg || (b.reps || 0) - (a.reps || 0))[0]; const best = Math.max(0, ...ef.map(y => e1rm(y.kg, y.reps, y.rir) || 0));
+  const ex = g.map(e => { if (e.s.some(y => y.tipo === "amrap_t")) { const y = e.s.find(z => z.tipo === "amrap_t"); return `<details class="svx"><summary><span class="svn">${esc(e.n)}${notas[e.n] ? ` <i class="svnota" title="Tiene comentario">💬</i>` : ""}</span><span class="svr">${esc(amrTxt(y))}</span><span class="wxchev" aria-hidden="true"></span></summary><p class="small muted" style="margin:6px 0 0">${esc(y.amrap || "AMRAP")}</p>${notas[e.n] ? `<div class="sescom"><span>Comentario</span>${esc(notas[e.n])}</div>` : ""}</details>`; } const ss = e.s.filter(y => !y.hecho); const ef = ss.filter(y => !esAprox(y)); const top = ef.filter(y => num(y.kg) != null).sort((a, b) => b.kg - a.kg || (b.reps || 0) - (a.reps || 0))[0]; const best = Math.max(0, ...ef.map(y => e1rm(y.kg, y.reps, y.rir) || 0));
     const res = e.s.every(y => y.hecho) ? "Hecho ✓" : `${ef.length} ${ef.length === 1 ? "serie" : "series"}${top ? ` · máx. ${fmt(top.kg, 2)} kg × ${esc(top.reps ?? "?")}` : ""}`;
     return `<details class="svx"><summary><span class="svn">${esc(e.n)}${notas[e.n] ? ` <i class="svnota" title="Tiene comentario">💬</i>` : ""}</span><span class="svr">${res}</span><span class="wxchev" aria-hidden="true"></span></summary>
     ${ss.length ? `<table class="svt"><thead><tr><th>Serie</th><th>Kg</th><th>Reps</th><th>RIR</th></tr></thead><tbody>${ss.map(y => `<tr${esAprox(y) ? ' class="ap"' : ""}><td>${esAprox(y) ? `<small>Aprox.</small>` : `${ef.indexOf(y) + 1}${y.tipo && y.tipo !== "normal" ? ` <small>${esc(pTipo(y.tipo))}</small>` : ""}`}</td><td><b>${esc(y.kg != null ? fmt(y.kg, 2) : "—")}</b></td><td>${esc(y.reps ?? "—")}</td><td>${y.rpe != null ? "RPE " + esc(y.rpe) : esc(y.rir ?? "—")}</td></tr>`).join("")}</tbody></table>${best ? `<p class="svb">1RM estimado <b>${fmt(best)} kg</b> · <button type="button" class="lnk linkbtn" data-act="ex-hist" data-n="${esc(e.n)}">Ver historial</button></p>` : ""}` : ""}
@@ -5644,7 +5665,7 @@ document.addEventListener("input", ev => {
   if (el.name === "g_n" && el.closest(".weg")) { const n = el.closest(".weg").querySelector(".wegn"); if (n) n.textContent = el.value.trim() || "Ejercicio nuevo"; }
   if (el.closest && el.closest("#f-test") && el.name !== "notas") { if (el.name === "c_vmt") delete el.dataset.auto; tPreview(); }
   if (el.type === "radio" && el.closest(".rpep")) { const g = el.closest(".rpep"), t = g.parentElement.querySelector(".rpe-t"); if (t) t.textContent = RPE_TXT[el.value] || ""; g.classList.remove("need"); }
-  if (el.closest && el.closest("#f-workout")) { saveDraftFrom(el); if (el.dataset.top != null) topSync(el); }
+  if (el.closest && el.closest("#f-workout")) { saveDraftFrom(el); if (el.dataset.top != null) topSync(el); if (el.dataset.f === "rondas") amrBlk(el); }
   if (el.closest && el.closest("[data-pres]") && el.dataset.p) presSync(el.closest("[data-row]"));
   if (el.id === "ex-pat") { S.lib.pat = el.value; viewLib(); return; }
   if (el.id === "ex-q") { clearTimeout(qT); qT = setTimeout(() => { S.lib.q = el.value; S.lib.focusQ = true; viewLib(); }, 250); }
@@ -5748,6 +5769,7 @@ function rvCmp(series, done) {
     const st = r === 0 ? "n" : hi == null || r == null ? "o" : r >= hi && (obj == null || num(y.rir) == null || num(y.rir) >= obj) ? "t" : r < lo ? "b" : "o"; return { y, x, st }; });
 }
 function rvStatus(series, done) {
+  if (done.some(y => y.tipo === "amrap_t")) return "hecho";
   const n0 = done.length; done = done.filter(y => num(y.reps) !== 0); if (!done.length) return "no"; const falta = done.length < n0; if (done.every(y => num(y.reps) == null && num(y.kg) == null)) return "hecho"; const c = rvCmp(series, done); if (c.every(z => z.st === "t")) return falta ? "ok" : "techo"; if (c.some(z => z.st === "b")) return "bajo"; return "ok";
 }
 const RV_PILL = { nuevo: ["Nuevo", "u"], hecho: ["Hecho", "t"], techo: ["Techo", "t"], bajo: ["Por debajo", "b"], no: ["No hecho", "n"], ok: ["En rango", "o"] };
@@ -5840,7 +5862,7 @@ function rvEx(it) {
   const notas0 = o.notas ?? String(nE.notas || "").split("\n").filter(l => !/^📝 /.test(l)).join("\n"), tempo0 = o.tempo ?? (nE.tempo || ""), dep0 = o.dep ?? ((nE.series || []).find(x => x.dep) || {}).dep ?? "", bloque0 = o.bloque ?? (nE.bloque || "");
   return `<div class="rvx s-${it.st}${op ? " open" : ""}" data-k="${K}">
     <div class="rvxh"><div class="rvxn"><b>${esc(it.e.nombre)}</b><small class="rvnt">${esc(notaEj(it.e))}</small></div><span class="rvpill ${pl[1]}">${pl[0]}</span></div>
-    <div class="rvdone">${it.nuevo ? `<span class="z-u"><b>Nuevo</b><i>la semana que viene</i></span>` : it.done.length ? it.cmp.map(z => `<span class="z-${z.st}"><b>${num(z.y.reps) === 0 ? "Sin hacer" : num(z.y.reps) == null && num(z.y.kg) == null ? "✓" : (z.y.kg != null && z.y.kg !== "" ? esc(fmt(num(z.y.kg), 2)) + "×" : "") + esc(z.y.reps ?? "?") + esc(udS(z.x && z.x.ud))}</b>${num(z.y.reps) == null && num(z.y.kg) == null ? `<i>Serie ${esc(z.y.serie || "")}</i>` : ""}${z.y.rir != null && z.y.rir !== "" ? `<i>${num(z.y.reps) === 0 ? "serie " + esc(z.y.serie || "") : "RIR " + esc(z.y.rir)}</i>` : z.y.rpe ? `<i>RPE ${esc(z.y.rpe)}</i>` : ""}</span>`).join("") : `<span class="z-n"><b>No lo registró</b></span>`}</div>
+    <div class="rvdone">${it.nuevo ? `<span class="z-u"><b>Nuevo</b><i>la semana que viene</i></span>` : it.done.length ? it.cmp.map(z => z.y.tipo === "amrap_t" ? `<span class="z-t"><b>${esc(amrTxt(z.y))}</b></span>` : `<span class="z-${z.st}"><b>${num(z.y.reps) === 0 ? "Sin hacer" : num(z.y.reps) == null && num(z.y.kg) == null ? "✓" : (z.y.kg != null && z.y.kg !== "" ? esc(fmt(num(z.y.kg), 2)) + "×" : "") + esc(z.y.reps ?? "?") + esc(udS(z.x && z.x.ud))}</b>${num(z.y.reps) == null && num(z.y.kg) == null ? `<i>Serie ${esc(z.y.serie || "")}</i>` : ""}${z.y.rir != null && z.y.rir !== "" ? `<i>${num(z.y.reps) === 0 ? "serie " + esc(z.y.serie || "") : "RIR " + esc(z.y.rir)}</i>` : z.y.rpe ? `<i>RPE ${esc(z.y.rpe)}</i>` : ""}</span>`).join("") : `<span class="z-n"><b>No lo registró</b></span>`}</div>
     ${it.hasKg && it.nE && !M.cambio[it.key] && !M.quitar[it.key] ? `<div class="rvdec">${["baja", "igual", "sube"].map(d => `<button data-rv="dec" data-k="${K}" data-d="${d}" class="${dec === d ? "on d-" + d : ""}">${d === "baja" ? (it.asist ? "Más ayuda" : "Bajar") : d === "igual" ? "Mantener" : (it.asist ? "Menos ayuda" : "Subir")}</button>`).join("")}</div>` : ""}
     <div class="rvnx k-${it.hasKg ? dec : "igual"}"><span>Próxima</span>${rvNextTxt(it)}</div>
     ${M.yo[it.key] ? `<div class="rvnota yo"><i>Solo tú</i>${esc(M.yo[it.key])}</div>` : ""}${M.nc[it.key] ? `<div class="rvnota cl"><i>Cliente</i>${esc(M.nc[it.key])}</div>` : ""}
