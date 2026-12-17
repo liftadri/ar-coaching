@@ -2621,3 +2621,6 @@ button.wkclock{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-c
 .rvkx input{border:0;background:var(--surface-2);border-radius:8px;padding:8px;font:inherit;font-size:13.5px;min-width:0;height:38px;box-sizing:border-box}.rvkx input:first-child{font-weight:700}
 .rvkx button{all:unset;cursor:pointer;display:grid;place-items:center;border-radius:8px;background:var(--surface-2);color:var(--muted);font-weight:800}
 .rvkxq{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.rvkxq button{all:unset;cursor:pointer;font-size:12.5px;font-weight:700;padding:6px 10px;border-radius:999px;border:1.5px dashed var(--line-2,#c9ccc7);color:var(--muted)}
+.mzfx{border-left:4px solid #e0b43a}.mzfx.ok{border-left-color:#1d7f55;display:flex;flex-direction:column;gap:2px}
+.mzfxi{display:flex;flex-direction:column;padding:8px 10px;border-radius:8px;background:#fbf2d3;margin-top:6px}.mzfxi.bad{background:#f9e0de}.mzfxi b{font-size:14px}.mzfxi span{font-size:13px;color:var(--muted)}
+.rval.obj{background:#eef3fd;border-color:#c9d8f5}.rval.obj span{display:block;color:#3b4a66;font-size:13px}.rval.obj .lnkb{margin-top:4px}

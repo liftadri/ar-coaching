@@ -2595,6 +2595,7 @@ async function viewInicio() {
     q(sb.from("leads").select("id,nombre,objetivo,estado,created_at,estado_en").order("created_at", { ascending: false }).limit(30)).catch(() => []),
     q(sb.from("onboarding").select("client_id,enviado_en,revisado").eq("revisado", false)).catch(() => []),
     q(sb.from("reports").select("id,client_id,fecha").eq("publicado", false)).catch(() => []), q(sb.from("reports").select("id,client_id,respondido_en").gte("respondido_en", sinceTs).not("respuesta", "is", null)).catch(() => []), q(sb.from("encuesta_respuestas").select("id,client_id,permiso,created_at").eq("publicada", false).gte("created_at", new Date(Date.now() - 4 * 864e5).toISOString())).catch(() => []), q(sb.from("assignments").select("id,client_id,titulo,fecha,resultado").eq("hecho", false).gte("fecha", addDays(t, -6)).lt("fecha", t)).catch(() => [])]);
+  const objP = Promise.all([q(sb.from("plans").select("client_id,bloques")), q(sb.from("tests").select("client_id,nombre,fecha,valor").gte("fecha", addDays(t, -150))), q(sb.from("assignments").select("client_id,fecha,tipo").not("tipo", "in", "(formulario,peso,nota)").gte("fecha", addDays(t, -60)).lte("fecha", addDays(t, 150)))]).catch(() => [[], [], []]);
   const sysHtml = await sysP;
   const [wl35, ca35, raT] = await extraP;
   const loadBy = {}; const addL = (cid, f, v) => { if (!v) return; const o = loadBy[cid] = loadBy[cid] || {}; o[f] = (o[f] || 0) + v; };
@@ -2625,6 +2626,11 @@ async function viewInicio() {
   skp.filter(x => esSaltada(x) && !x.resultado.visto).forEach(x => at.push({ d: x.id, p: x.resultado.motivo === "molestia" ? 1 : 4, k: x.resultado.motivo === "molestia" ? "bad" : "warn", c: x.client_id, t: `No hizo ${x.titulo}`, s: `${clientName(x.client_id)} · ${skipTxt(x.resultado)}`, a: gx(x.client_id, { t: "prog", s: "semana", d: x.fecha }), b: "Ver" }));
   vidN.forEach(v => at.push({ p: 2, k: "acc", c: v.client_id, t: "Vídeo de técnica para revisar", s: `${clientName(v.client_id)} · ${v.ejercicio} · ${relTime(v.created_at)}`, a: `data-act="go-vid" data-cid="${esc(v.client_id)}" data-d="${esc(v.fecha)}"`, b: "Ver" }));
   opin.forEach(r => at.push({ p: 4, k: "acc", c: r.client_id, t: "Cierre de bloque respondido" + (r.permiso !== "no" ? " 📸" : ""), s: `${clientName(r.client_id)} · ${relTime(r.created_at)}`, a: `data-act="go-cierre" data-cid="${esc(r.client_id)}"`, b: "Leer" }));
+  { const [pls, tsA, asT] = await objP; activos.forEach(c => { const pl = pls.find(x => x.client_id === c.id); const b = blqActual(pl, c, t, 7); if (!pl || !(pl.bloques || []).length) return;
+    if (!b) { at.push({ p: 3, k: "warn", c: c.id, t: "Sin mesociclo en curso", s: `${c.nombre} · crea el bloque con sus objetivos y tests`, a: gx(c.id, { t: "prog", s: "mes" }), b: "Ver" }); return; }
+    const fx = objFaltas(b, { as: asT.filter(x => x.client_id === c.id), ts: tsA.filter(x => x.client_id === c.id), t }); if (!fx.length) return;
+    const bad = fx.filter(x => x.k === "bad"); const f0 = (bad[0] || fx[0]);
+    at.push({ p: bad.length ? 2 : 4, k: bad.length ? "bad" : "warn", c: c.id, t: fx.length > 1 ? `Objetivos y tests: ${fx.length} cosas por hacer` : f0.t, s: `${c.nombre} · ${fx.length > 1 ? f0.t.toLowerCase() + (fx.length > 1 ? " y más" : "") : f0.s}`, a: `data-act="go-mz" data-cid="${esc(c.id)}" data-i="${b._i}"`, b: "Arreglar" }); }); }
   drafts.forEach(r => at.push({ p: 6, k: "info", c: r.client_id, t: "Informe en borrador", s: `${clientName(r.client_id)} · ${fdate(r.fecha, { day: "numeric", month: "short" })}`, a: gx(r.client_id, { t: "progreso", s: "informes" }), b: "Publicar" }));
   at.forEach(x => { x.key = x.key || (x.d ? "skip|" + x.d : [x.t, x.c || x.n || ""].join("|")); });
   { const now = new Date().toISOString(); for (let i = at.length - 1; i >= 0; i--) { const u = ocultas[at[i].key]; if (u && u > now) at.splice(i, 1); } }
@@ -4065,6 +4071,9 @@ async function viewMeso(h) {
   const [as, wo, ts, lib] = await Promise.all([q(sb.from("assignments").select("*").eq("client_id", cid).gte("fecha", ini).lte("fecha", fin).order("fecha")), q(sb.from("workouts").select("fecha,sets,dia").eq("client_id", cid).gte("fecha", addDays(ini, -21)).lte("fecha", fin).order("fecha")), q(sb.from("tests").select("*").eq("client_id", cid).order("fecha")).catch(() => []), exLib().catch(() => [])]);
   const D = { ini, fin, ws, as, wo, ts }; S.mz = { cid, i, D };
   const cur = mzWeek(ws, t); const E = mzE1(wo, ws);
+  const asMz = await q(sb.from("assignments").select("fecha,tipo").eq("client_id", cid).not("tipo", "in", "(formulario,peso,nota)").gte("fecha", addDays(ini, -14)).lte("fecha", addDays(fin, 14))).catch(() => []);
+  const faltas = objFaltas(b, { as: asMz, ts, t });
+  const faltasHtml = faltas.length ? `<section class="card mzfx"><h2>Falta para medir si se cumple</h2><p class="small muted" style="margin:0 0 8px">Cada objetivo necesita su test de inicio y su re-test al final del bloque.</p>${faltas.map(f => `<div class="mzfxi ${f.k}"><b>${esc(f.t)}</b><span>${esc(f.s)}</span></div>`).join("")}</section>` : `<section class="card mzfx ok"><b>✓ Objetivos y tests completos</b><span class="small muted">Cada objetivo tiene su test de inicio y su re-test programados.</span></section>`;
   const ent = as.filter(x => x.visible && (x.tipo === "workout" || x.tipo === "cardio"));
   const pill = k => `<span class="mzp t-${esc(k || "carga")}">${esc((MZ_TIPOS.find(x => x[0] === (k || "carga")) || [0, cap(k || "carga")])[1])}</span>`;
   const ed = (k, txt = "Editar") => `<button type="button" class="lnk mzed" data-act="mz-ed" data-k="${k}">${txt}</button>`;
@@ -4104,7 +4113,7 @@ async function viewMeso(h) {
   const ms = VOL_ORD.filter(m => v[m]); const mx = Math.max(20, ...ms.map(m => v[m]));
   const vHtml = `<section class="card mzc"><div class="mzhd"><h2>Volumen por músculo · ${esc((ws[sw] || {}).nombre || "")}</h2><span class="tiny muted">series efectivas</span></div>${ms.length ? `<div class="mzvol">${ms.map(m => `<div class="mzvr"><span>${esc(m)}</span><i><em style="width:${Math.round(100 * v[m] / mx)}%"></em><u style="left:${Math.round(1000 / mx)}%"></u></i><b>${esc(fmt(v[m], 1))}</b></div>`).join("")}</div><p class="tiny muted" style="margin:8px 0 0">La raya naranja marca 10 series por semana.</p>` : `<p class="small muted">Sin series programadas esa semana.</p>`}</section>`;
   const nHtml = `<section class="card mzc"><div class="mzhd"><h2>Notas privadas</h2>${ed("notas")}</div>${b.notas ? `<p class="mznote">${esc(b.notas)}</p>` : `<p class="small muted">Sin notas.</p>`}</section>`;
-  shell(b.nombre || "Mesociclo", `<div class="mzw">${hero}${obHtml}${tHtml}${mHtml}${pHtml}${sHtml}${vHtml}${nHtml}</div>`, { back: "c-" + encodeURIComponent(cid), sub: c.nombre });
+  shell(b.nombre || "Mesociclo", `<div class="mzw">${hero}${faltasHtml}${obHtml}${tHtml}${mHtml}${pHtml}${sHtml}${vHtml}${nHtml}</div>`, { back: "c-" + encodeURIComponent(cid), sub: c.nombre });
 }
 // Editores
 function mzObjRow(o = {}) {
@@ -5355,6 +5364,7 @@ document.addEventListener("click", async ev => {
       case "w-clock": wClock(a.dataset.id); break;
       case "w-cero": wCancelar(a.dataset.id, true); break;
       case "w-cancel": { const b = a; if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Toca otra vez para cancelar"; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ""; b.textContent = "Cancelar entreno"; } }, 4000); break; } wCancelar(a.dataset.id, false); break; }
+      case "go-mz": { location.hash = `mz-${encodeURIComponent(a.dataset.cid)}-${a.dataset.i}`; break; }
       case "go-ctx": { const d = a.dataset; S.coach.tabFix = true; S.coach.tab = d.t; S.coach.csub = { ...(S.coach.csub || {}) }; if (d.s) S.coach.csub[d.t] = d.s; if (d.ev) { S.coach.evoFocus = d.ev; S.coach.evoOpen = d.ev; } if (d.sw) S.coach.sw = { ...(S.coach.sw || {}), recup: d.sw }; if (d.d) { S.coach.goWk = monday(d.d); S.coach.goWd = d.d; S.coach.scrollSel = ".cxws"; } S.coach.cid = null; if (location.hash === "#c-" + d.cid) route(); else location.hash = "c-" + d.cid; break; }
       case "at-more": { const w = a.closest(".aiw"); const op = !w.classList.contains("open"); document.querySelectorAll(".aiw.open").forEach(x => { x.classList.remove("open"); x.querySelector(".ai").style.transform = ""; }); if (op) { w.classList.add("open"); w.querySelector(".ai").style.transform = "translateX(-168px)"; } break; }
       case "at-hide": case "at-later": atOcultar(a.closest(".aiw"), act === "at-later"); break;
@@ -5786,6 +5796,8 @@ async function viewRevCli(cid) {
     peso: avg(ws.filter(w => w.fecha >= ini).map(w => +w.kg)), pesoP: avg(ws.filter(w => w.fecha < ini).map(w => +w.kg)),
     sueno: sv(W, "sueno_h"), suenoP: sv(W0, "sueno_h"), bien: avg(W.map(wellIdx).filter(v => v != null)), bienP: avg(W0.map(wellIdx).filter(v => v != null)), estres: sv(W, "estres"),
     techo: items.filter(i => i.st === "techo" && i.hasKg).length, conKg: items.filter(i => i.hasKg).length, cuest: W.length };
+  try { const [plR] = await Promise.all([q(sb.from("plans").select("bloques").eq("client_id", cid).limit(1))]); const bq = blqActual(plR[0], c, today(), 7); const tsR = await q(sb.from("tests").select("nombre,fecha,valor").eq("client_id", cid).gte("fecha", addDays(today(), -150))); const asR = await q(sb.from("assignments").select("fecha,tipo").eq("client_id", cid).not("tipo", "in", "(formulario,peso,nota)").gte("fecha", addDays(today(), -60)).lte("fecha", addDays(today(), 150)));
+    var objF = bq ? objFaltas(bq, { as: asR, ts: tsR, t: today() }) : [{ k: "bad", t: "Sin mesociclo en curso", s: "Crea el bloque con sus objetivos y tests" }]; var objI = bq ? bq._i : null; } catch (er) { var objF = [], objI = null; }
   const alertas = W.filter(rvMol).map(w => ({ f: w.fecha, t: `Molestia en ${w.molestia_zona}${w.molestia_0a10 != null ? ", " + fmt(w.molestia_0a10) + " de 10" : ""}`, c: w.comentario || "" }));
   const noH = ent.filter(a => a.tipo === "workout" && !a.hecho && a.fecha <= today()); if (noH.length) alertas.push({ f: noH[0].fecha, t: noH.length > 1 ? `${noH.length} entrenos sin hacer` : "Entreno sin hacer", c: noH.map(a => `${a.titulo} (${fdate(a.fecha, { weekday: "short", day: "numeric" })})`).join(" · "), sin: true });
   const coms = [...W.filter(w => w.comentario).map(w => ({ f: w.fecha, t: w.comentario })), ...wo.filter(w => w.comentario).map(w => ({ f: w.fecha, t: w.comentario })), ...wo.flatMap(w => Object.entries(w.notas_ej || {}).map(([k, v]) => ({ f: w.fecha, t: `${k}: ${typeof v === "string" ? v : (v && v.t) || ""}` }))).filter(x => !/:\s*$/.test(x.t))];
@@ -5793,7 +5805,7 @@ async function viewRevCli(cid) {
   if (mesa.analisis == null && rv && rv.analisis) { mesa.analisis = rv.analisis; mesa.anaMan = true; }
   if (mesa.mensaje == null && rv && rv.mensaje) { mesa.mensaje = rv.mensaje; mesa.msgMan = true; }
   if (mesa.titular == null && rp && rp.titular) mesa.titular = rp.titular;
-  RV.m = { c, cid, ini, fin, nIni, items, nas, rv, rp, mesa, kp, alertas, coms, ses, dia: keepUi ? keepUi.dia : RV.m && RV.m.cid === cid ? RV.m.dia : null, tab: keepUi ? keepUi.tab : RV.m && RV.m.cid === cid ? RV.m.tab : "sem", open: new Set(), dirty: false };
+  RV.m = { c, cid, ini, fin, nIni, items, nas, rv, rp, mesa, kp, alertas, coms, ses, objF, objI, dia: keepUi ? keepUi.dia : RV.m && RV.m.cid === cid ? RV.m.dia : null, tab: keepUi ? keepUi.tab : RV.m && RV.m.cid === cid ? RV.m.tab : "sem", open: new Set(), dirty: false };
   rvSyncAdd(); exLib().catch(() => { });
   shell(c.nombre, `<div class="rvwrap rvm" id="rvm"></div>`, { crumb: [["rev", "Revisiones"], [null, c.nombre, true]] });
   rvRender();
@@ -5855,6 +5867,7 @@ function rvRender() {
   const dlt = (a, b, u, dec = 1, inv) => a == null || b == null ? "" : Math.abs(a - b) < 1e-9 ? ["igual que la anterior", ""] : [`${a - b > 0 ? "+" : "−"}${fmt(Math.abs(a - b), dec)}${u}`, (a - b > 0) !== !!inv ? "up" : "dn"];
   const D = x => x ? x : ["", ""];
   const sem = `${R.alertas.length ? R.alertas.map(a => `<div class="rval"><b>${esc(a.t)}</b><span>${a.sin ? esc(a.c) : esc(fdate(a.f, { weekday: "short", day: "numeric" })) + (a.c ? " · " + esc(a.c) : "")}</span></div>`).join("") : ""}
+    ${(R.objF || []).length ? `<div class="rval obj"><b>🎯 Objetivos y tests: ${R.objF.length} ${R.objF.length === 1 ? "cosa" : "cosas"} por hacer</b>${R.objF.slice(0, 4).map(f => `<span>${esc(f.t)} · ${esc(f.s)}</span>`).join("")}${R.objI != null ? `<button class="lnkb" data-act="go-mz" data-cid="${esc(R.cid)}" data-i="${R.objI}">Abrir el mesociclo</button>` : ""}</div>` : ""}
     <div class="rvks">${rvKpi("Cumplimiento", `${kp.hechos} / ${kp.total}`, ...(kp.totalP ? (kp.hechos / Math.max(1, kp.total) >= kp.hechosP / kp.totalP ? ["igual o mejor", "up"] : ["peor que la anterior", "dn"]) : ["", ""]), "#e8491a")}
       ${rvKpi("Peso medio", kp.peso != null ? fmt(kp.peso) + " kg" : "—", ...(kp.peso != null && kp.pesoP != null ? [dlt(kp.peso, kp.pesoP, " kg")[0], ""] : ["", ""]), "#0f8b8d")}
       ${rvKpi("Sueño medio", kp.sueno != null ? fmt(kp.sueno) + " h" : "—", ...D(dlt(kp.sueno, kp.suenoP, " h")), "#7a5af5")}
@@ -6210,3 +6223,42 @@ function rvInformeEd() {
     <aside class="rvliveb"><p class="rvlivet">Así lo verá ${nom}</p><div id="rvlive" class="rvlive"><div class="empty">Preparando…</div></div></aside></div>`;
 }
 function rvListaEd(k) { const M = RV.m.mesa; M.rep = M.rep || {}; M.rep.listas = M.rep.listas || {}; if (!M.rep.listas[k]) M.rep.listas[k] = [...(rvListas()[k] || [])]; return M.rep.listas[k]; }
+
+/* ================= Objetivos y tests de cada mesociclo (17/12/2026) =================
+   Regla de Adrián: cada mesociclo tiene objetivos, y cada objetivo se mide con un test de inicio y un re-test
+   al final, para saber si se ha cumplido. Esta función dice qué falta en un bloque. */
+function blqActual(pl, c, t = today(), margen = 0) {
+  const MZ = ((c && c.ficha) || {}).mesos || []; const bl = ((pl && pl.bloques) || []).map((b, i) => ({ ...b, ...(MZ[i] || {}), _i: i }));
+  const rango = b => { const ws = b.semanas || []; return [ws.length ? ws[0].inicio : b.inicio, ws.length ? ws[ws.length - 1].fin : b.fin]; };
+  return bl.find(b => { const [i, f] = rango(b); return i && f && i <= addDays(t, margen) && t <= f; }) || null;
+}
+function objFaltas(b, ctx) {
+  // ctx: { as: asignaciones del cliente (fecha, tipo), ts: filas de «tests» del cliente, t: hoy }
+  const t = ctx.t || today(); const out = []; if (!b) return out;
+  const ws = b.semanas || []; const fin = ws.length ? ws[ws.length - 1].fin : b.fin; const ini = ws.length ? ws[0].inicio : b.inicio;
+  const ob = b.objetivos || [], tk = (b.tests || []).filter(x => x.nombre);
+  const nom = b.nombre || "Mesociclo";
+  if (!ob.length) out.push({ k: "bad", t: "Mesociclo sin objetivos", s: `${nom}: ponle el objetivo principal y los secundarios` });
+  if (!tk.length) out.push({ k: "bad", t: "Mesociclo sin tests", s: `${nom}: falta el test de inicio y el re-test de cada objetivo` });
+  const tsK = (n, a, z) => (ctx.ts || []).filter(x => tKey(x.nombre) === tKey(n) && (!a || x.fecha >= a) && (!z || x.fecha <= z));
+  const hayDia = f => (ctx.as || []).some(a => a.fecha === f && !["formulario", "peso", "nota"].includes(a.tipo));
+  ob.forEach(o => {
+    const txt = (o.texto || o.ref || "Objetivo").slice(0, 70);
+    const tq = o.ref && tk.find(x => tKey(x.nombre) === tKey(o.ref)); if ((o.meta == null || o.meta === "") && !(tq && tq.meta != null && tq.meta !== "")) out.push({ k: "warn", t: "Objetivo sin meta", s: txt });
+    if (o.fuente === "test" && o.ref && !tk.some(x => tKey(x.nombre) === tKey(o.ref))) out.push({ k: "warn", t: "Objetivo sin test que lo mida", s: txt });
+    if (!o.fuente && !o.ref) out.push({ k: "warn", t: "Objetivo sin forma de medirlo", s: txt });
+  });
+  tk.forEach(x => {
+    const n = x.nombre.slice(0, 60); const o = ob.find(y => y.ref && tKey(y.ref) === tKey(x.nombre)) || ob.find(y => y.ref && tKey(x.nombre).includes(tKey(y.ref)));
+    const e1 = /^e1rm/i.test(x.nombre) || (o && o.fuente === "e1rm") || /per[ií]metro|medida|peso medio|adherencia/i.test(x.nombre);
+    if (!x.f_ini || !x.f_fin) { out.push({ k: "warn", t: !x.f_ini ? "Test sin fecha de inicio" : "Test sin fecha de re-test", s: n }); }
+    if (x.f_ini && !e1 && !hayDia(x.f_ini) && x.f_ini >= addDays(t, -3)) out.push({ k: "warn", t: "Test de inicio sin programar", s: `${n} · ${fdate(x.f_ini, { day: "numeric", month: "short" })}` });
+    if (x.f_fin && !e1 && !hayDia(x.f_fin) && x.f_fin >= t) out.push({ k: "warn", t: "Re-test sin programar", s: `${n} · ${fdate(x.f_fin, { day: "numeric", month: "short" })}` });
+    const tieneIni = e1 || (o && o.inicial != null && o.inicial !== "") || tsK(x.nombre, addDays(x.f_ini || ini, -10), addDays(x.f_ini || ini, 10)).length;
+    if (x.f_ini && x.f_ini < t && !tieneIni) out.push({ k: "warn", t: "Falta el resultado del test de inicio", s: n });
+    const tieneFin = (o && (o.fuente === "e1rm" || (o.actual != null && o.actual !== "" && o.fuente === "manual" && x.f_fin && t > x.f_fin))) || tsK(x.nombre, addDays(x.f_fin || fin, -7), null).length;
+    if (x.f_fin && x.f_fin < t && !tieneFin) out.push({ k: "bad", t: "Re-test sin hacer o sin apuntar", s: `${n} · era el ${fdate(x.f_fin, { day: "numeric", month: "short" })}` });
+  });
+  if (fin && daysBetween(t, fin) <= 7 && daysBetween(t, fin) >= 0 && tk.some(x => x.f_fin && x.f_fin > fin)) out.push({ k: "warn", t: "Re-test después del final del bloque", s: nom });
+  return out;
+}
